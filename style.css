@@ -225,3 +225,9 @@ header:hover {
         font-size: 20px;
     }
 }
+
+@font-face {
+    font-family: "Minecraft";
+    src: url("/assets/fonts/MinecraftRegular.otf");
+    font-style: normal;
+}
