@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dopamine Rush: Work Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100dvh;
+            width: 100vw;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Office Environment & Cubicle Depth */
+        .office-bg {
+            background: radial-gradient(circle at 50% 30%, #1e293b 0%, #090d16 100%);
+        }
+        .cubicle-wall {
+            background: repeating-linear-gradient(
+                45deg,
+                #334155,
+                #334155 10px,
+                #293548 10px,
+                #293548 20px
+            );
+            box-shadow: inset 0 -10px 25px rgba(0,0,0,0.6);
+        }
+        .desk-surface {
+            background: linear-gradient(180deg, #78350f 0%, #451a03 100%);
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.7);
+        }
+
+        /* Monitor Screen States */
+        .monitor-frame {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8), inset 0 1px 1px rgba(255,255,255,0.15);
+        }
+        .screen-black {
+            background-color: #050508;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9);
+            transition: background-color 0.08s ease;
+        }
+        .screen-blue {
+            background: radial-gradient(circle at center, #38bdf8 0%, #0284c7 65%, #0369a1 100%);
+            box-shadow: 0 0 35px rgba(56, 189, 248, 0.55), inset 0 0 20px rgba(255,255,255,0.4);
+            transition: background-color 0.05s ease;
+        }
+
+        /* Smartphone Animation */
+        .phone-container {
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            transform: translateY(115%);
+        }
+        .phone-container.active {
+            transform: translateY(0%);
+        }
+
+        /* Short Card Transition */
+        @keyframes swipeUpAnim {
+            0% { transform: translateY(35%) scale(0.94); opacity: 0.4; }
+            100% { transform: translateY(0%) scale(1); opacity: 1; }
+        }
+        .short-animate {
+            animation: swipeUpAnim 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Boss Walk & Alert Animations */
+        .boss-wrapper {
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+        }
+        @keyframes pulseDanger {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.06); }
+        }
+        .danger-pulse {
+            animation: pulseDanger 0.5s infinite;
+        }
+
+        /* Floating Feedback Text */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+            100% { opacity: 0; transform: translate(-50%, -55px) scale(1.15); }
+        }
+        .floating-pop {
+            position: fixed;
+            pointer-events: none;
+            z-index: 60;
+            font-weight: 800;
+            animation: floatUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+        }
+
+        /* Screen Shake when caught or misclicked */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-1deg); }
+            40% { transform: translateX(8px) rotate(1deg); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake-effect {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="office-bg flex flex-col justify-between relative">
+
+    <!-- TOP HUD: Work Points & Dopamine Bars -->
+    <header class="w-full max-w-2xl mx-auto px-4 pt-3 pb-2 z-30">
+        <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3 shadow-xl flex flex-col gap-2.5">
+            
+            <!-- Work Points Bar -->
+            <div>
+                <div class="flex justify-between items-center text-xs sm:text-sm font-bold mb-1">
+                    <span class="text-sky-400 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25"/></svg>
+                        WORK POINTS
+                    </span>
+                    <span id="work-text" class="mono text-sky-300">0 / 100</span>
+                </div>
+                <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 p-0.5">
+                    <div id="work-bar" class="h-full bg-gradient-to-r from-sky-600 to-cyan-400 rounded-full transition-all duration-150" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Dopamine Level Bar -->
+            <div>
+                <div class="flex justify-between items-center text-xs sm:text-sm font-bold mb-1">
+                    <span class="text-pink-400 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 18a3.75 3.75 0 00.495-7.467 5.99 5.99 0 00-1.925 3.546 5.974 5.974 0 01-2.133-1A3.75 3.75 0 0012 18z"/></svg>
+                        DOPAMINE LEVEL
+                    </span>
+                    <span id="dopamine-text" class="mono text-pink-300">50%</span>
+                </div>
+                <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 p-0.5">
+                    <div id="dopamine-bar" class="h-full bg-gradient-to-r from-rose-500 via-pink-500 to-purple-400 rounded-full transition-all duration-150" style="width: 50%;"></div>
+                </div>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- OFFICE SCENE (Boss Patrol + Cubicle + Computer Monitor) -->
+    <main id="game-arena" class="relative flex-1 flex flex-col items-center justify-end w-full overflow-hidden">
+        
+        <!-- Hallway / Background above cubicle -->
+        <div class="absolute inset-x-0 top-0 h-44 flex items-end justify-center pointer-events-none z-10">
+            
+            <!-- Footsteps / Warning Indicator -->
+            <div id="boss-warning" class="hidden absolute top-2 bg-amber-500/20 border border-amber-400 text-amber-300 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase danger-pulse flex items-center gap-1.5 shadow-lg">
+                <span>👣</span> Footsteps approaching...
+            </div>
+
+            <!-- The Boss Character -->
+            <div id="boss-entity" class="boss-wrapper opacity-0 translate-y-12 flex flex-col items-center">
+                <!-- Speech / Status Bubble -->
+                <div id="boss-bubble" class="mb-1 px-3 py-1 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-slate-800 text-white border border-slate-600 shadow-lg">
+                    👀 Watching...
+                </div>
+                <!-- Boss Avatar SVG -->
+                <div class="w-24 h-24 sm:w-28 sm:h-28 relative">
+                    <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-2xl">
+                        <!-- Suit Shoulders -->
+                        <path d="M15,120 C15,88 35,78 60,78 C85,78 105,88 105,120 Z" fill="#1e293b"/>
+                        <!-- White Shirt & Red Tie -->
+                        <polygon points="50,78 70,78 60,105" fill="#f8fafc"/>
+                        <polygon points="57,80 63,80 65,112 60,118 55,112" fill="#dc2626"/>
+                        <!-- Head -->
+                        <rect x="40" y="28" width="40" height="48" rx="16" fill="#fed7aa"/>
+                        <!-- Hair -->
+                        <path d="M38,44 C38,22 82,22 82,44 C82,34 72,30 60,30 C48,30 38,34 38,44 Z" fill="#334155"/>
+                        <!-- Angry/Strict Eyebrows -->
+                        <line x1="45" y1="45" x2="56" y2="49" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+                        <line x1="75" y1="45" x2="64" y2="49" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+                        <!-- Eyes -->
+                        <circle cx="51" cy="53" r="3" fill="#0f172a"/>
+                        <circle cx="69" cy="53" r="3" fill="#0f172a"/>
+                        <!-- Frown -->
+                        <path id="boss-mouth" d="M51,66 Q60,61 69,66" stroke="#7c2d12" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cubicle Partition Wall -->
+        <div class="w-full h-[64%] cubicle-wall border-t-4 border-slate-500 relative flex flex-col items-center justify-end pb-14 sm:pb-16 z-20">
+            
+            <!-- Sticky Note Decoration -->
+            <div class="hidden sm:flex flex-col justify-center items-center absolute left-6 top-6 w-24 h-24 bg-yellow-300 text-slate-900 p-2 shadow-md -rotate-3 font-bold text-xs text-center rounded-sm">
+                <span>TAP BLUE!</span>
+                <span class="text-[10px] font-normal mt-1">Don't tap black!</span>
+            </div>
+
+            <!-- Computer Monitor -->
+            <div class="relative flex flex-col items-center w-[86%] max-w-md z-20">
+                <!-- Monitor Bezel -->
+                <div class="monitor-frame w-full aspect-[16/10] rounded-2xl p-3 sm:p-4 border-2 border-slate-600 flex flex-col">
+                    <!-- Interactive Screen -->
+                    <button id="monitor-screen" type="button" aria-label="Computer Screen"
+                        class="screen-black w-full h-full rounded-xl flex flex-col items-center justify-center relative overflow-hidden cursor-pointer active:scale-[0.99] focus:outline-none">
+                        
+                        <div id="screen-prompt" class="pointer-events-none flex flex-col items-center gap-1 transition-opacity duration-100">
+                            <span id="screen-icon" class="text-3xl sm:text-4xl opacity-30">💤</span>
+                            <span id="screen-label" class="mono text-xs sm:text-sm font-bold tracking-widest uppercase text-slate-500">
+                                STANDBY...
+                            </span>
+                        </div>
+
+                        <!-- Subtle scanline effect -->
+                        <div class="absolute inset-0 pointer-events-none opacity-10 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.4)_50%)] bg-[length:100%_4px]"></div>
+                    </button>
+                    <!-- Power LED -->
+                    <div class="flex justify-between items-center mt-1.5 px-1">
+                        <span class="text-[10px] font-bold tracking-widest text-slate-500">WORKSTATION 404</span>
+                        <span id="monitor-led" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </div>
+                </div>
+                <!-- Monitor Stand -->
+                <div class="w-14 h-7 bg-gradient-to-b from-slate-700 to-slate-800 border-x border-slate-600"></div>
+                <div class="w-36 h-3 bg-slate-700 rounded-t-lg shadow-md"></div>
+            </div>
+
+            <!-- Desk Surface -->
+            <div class="absolute bottom-0 inset-x-0 h-14 sm:h-16 desk-surface border-t-4 border-amber-700/80"></div>
+        </div>
+
+        <!-- SMARTPHONE OVERLAY (YouTube Shorts) -->
+        <div id="phone-wrapper" class="phone-container fixed bottom-20 sm:bottom-24 z-40 w-[260px] sm:w-[290px] h-[440px] sm:h-[490px] bg-slate-950 rounded-[2.2rem] p-2.5 border-4 border-slate-700 shadow-[0_25px_60px_rgba(0,0,0,0.95)] flex flex-col">
+            <!-- Phone Notch -->
+            <div class="w-24 h-4 bg-slate-950 rounded-b-xl mx-auto absolute top-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center">
+                <div class="w-8 h-1 bg-slate-800 rounded-full"></div>
+            </div>
+
+            <!-- Shorts Screen Viewport -->
+            <div id="shorts-viewport" class="relative w-full h-full rounded-[1.6rem] overflow-hidden bg-slate-900 flex flex-col justify-between cursor-grab active:cursor-grabbing">
+                
+                <!-- Dynamic Gradient Background Card -->
+                <div id="short-card" class="absolute inset-0 flex flex-col justify-between p-4 transition-colors duration-200" style="background: linear-gradient(135deg, #ec4899, #8b5cf6);">
+                    
+                    <!-- Top Shorts Header -->
+                    <div class="flex items-center justify-between pt-3 z-10">
+                        <div class="flex items-center gap-1.5 bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-full">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block"></span>
+                            <span class="text-xs font-extrabold tracking-tight text-white">Shorts</span>
+                        </div>
+                        <span id="short-reward-badge" class="text-[11px] font-bold bg-black/45 px-2.5 py-0.5 rounded-full text-white/70 transition-colors">Watch 0.5s+</span>
+                    </div>
+
+                    <!-- Center Swipe Instruction / Visual -->
+                    <div class="my-auto flex flex-col items-center text-center pointer-events-none z-10 drop-shadow-md">
+                        <div id="short-emoji" class="text-5xl mb-2">🔥</div>
+                        <p id="short-title" class="font-extrabold text-base sm:text-lg leading-tight text-white px-2">
+                            Satisfying Slime ASMR #42
+                        </p>
+                        <div class="mt-4 flex flex-col items-center animate-bounce text-white/90">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5"/></svg>
+                            <span class="text-[11px] font-bold uppercase tracking-wider">Swipe Up or Tap Next</span>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Shorts UI Mockup + Next Button -->
+                    <div class="flex items-end justify-between z-10 gap-2">
+                        <div class="flex-1 text-left">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <div class="w-6 h-6 rounded-full bg-white/30 border border-white/60"></div>
+                                <span id="short-channel" class="text-xs font-bold text-white truncate">@brainrot_daily</span>
+                            </div>
+                            <p id="short-caption" class="text-[11px] text-white/85 line-clamp-1">Wait till the end!! 🤯 #fyp #viral</p>
+                        </div>
+
+                        <!-- Reliable Tap Button to Scroll Next Short -->
+                        <button id="next-short-btn" type="button"
+                            class="bg-white/25 hover:bg-white/40 active:scale-90 backdrop-blur-md border border-white/50 text-white p-2.5 rounded-full shadow-lg transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5L12 21m0 0l-7.5-7.5M12 21V3"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- UNSKIPPABLE AD OVERLAY -->
+                <div id="ad-overlay" class="hidden absolute inset-0 z-20 bg-gradient-to-br from-amber-600 via-orange-700 to-slate-950 p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between pt-3">
+                        <span class="bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded">
+                            SPONSORED AD
+                        </span>
+                        <span class="text-[11px] font-bold text-white/80 bg-black/40 px-2 py-0.5 rounded-full">
+                            0% Dopamine
+                        </span>
+                    </div>
+
+                    <div class="my-auto flex flex-col items-center text-center px-2">
+                        <div id="ad-emoji" class="text-5xl mb-2 animate-pulse">📢</div>
+                        <p id="ad-title" class="font-extrabold text-base sm:text-lg text-white leading-tight">
+                            RAID: SHADOW LEGENDS!
+                        </p>
+                        <p id="ad-sub" class="text-xs text-amber-200 mt-1.5 font-medium">
+                            Phone locked! Watch ad to continue...
+                        </p>
+                    </div>
+
+                    <div class="flex justify-end items-center">
+                        <div id="ad-countdown-box" class="bg-black/75 border border-white/20 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl">
+                            Ad ends in <span id="ad-timer-text" class="mono text-amber-300">2.0s</span>
+                        </div>
+                        <button id="skip-ad-btn" type="button"
+                            class="hidden bg-white hover:bg-amber-100 active:scale-95 text-slate-950 text-xs font-black uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-xl border-2 border-amber-300 flex items-center gap-1.5 transition">
+                            <span>Skip Ad</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- BOTTOM ACTION BAR: Pull Out / Put Down Phone -->
+    <footer class="w-full bg-slate-950/95 border-t border-slate-800 px-4 py-3 z-50 flex justify-center">
+        <button id="toggle-phone-btn" type="button"
+            class="w-full max-w-md py-3.5 px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide uppercase shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2.5 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white border border-pink-400/30">
+            <span id="phone-btn-icon" class="text-xl">📱</span>
+            <span id="phone-btn-text">Pull Out Phone (Watch Shorts)</span>
+        </button>
+    </footer>
+
+    <!-- START / GAME OVER / VICTORY MODAL -->
+    <div id="overlay-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div id="modal-emoji" class="text-5xl mb-3">🧠⚡</div>
+            <h1 id="modal-title" class="text-2xl sm:text-3xl font-extrabold text-white mb-2">
+                Attention Span: ZERO
+            </h1>
+            <p id="modal-desc" class="text-slate-300 text-sm sm:text-base leading-relaxed mb-5">
+                Reach <span class="text-sky-400 font-bold">100 Work Points</span> before your <span class="text-pink-400 font-bold">Dopamine</span> hits 0%!
+            </p>
+
+            <div id="modal-rules" class="bg-slate-800/80 rounded-2xl p-4 text-left text-xs sm:text-sm text-slate-300 space-y-2 mb-6 border border-slate-700/70">
+                <div class="flex items-start gap-2">
+                    <span class="text-sky-400 font-bold">💻 WORK:</span>
+                    <span>Tap the monitor ONLY when it turns <strong class="text-sky-300">BLUE</strong> (+2 WP). Tapping black costs -1 WP.</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-pink-400 font-bold">📱 SHORTS:</span>
+                    <span>Dopamine drops <strong class="text-pink-300">-2%/sec</strong> while working. Watch a Short for <strong class="text-pink-300">0.5s+</strong> (+2% Dopamine/sec, max <strong class="text-pink-300">+8%</strong>). Watch out for <strong class="text-amber-300">2s Ads</strong> (15% chance) that lock your phone until you tap <strong>Skip Ad</strong>!</span>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="text-amber-400 font-bold">👔 THE BOSS:</span>
+                    <span>Put your phone away when footsteps approach! Getting caught costs <strong class="text-red-400">-25 Work Points</strong>.</span>
+                </div>
+            </div>
+
+            <button id="start-btn" type="button"
+                class="w-full py-4 rounded-2xl font-extrabold text-base sm:text-lg uppercase tracking-wider bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-xl transition active:scale-95">
+                Start Shift
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME STATE ---
+        const state = {
+            isPlaying: false,
+            workPoints: 0,
+            dopamine: 50,
+            isScreenBlue: false,
+            isPhoneOut: false,
+            isAdActive: false,
+            adCanSkip: false,
+            adStartTime: 0,
+            shortStartTime: 0,
+            bossStatus: 'away', // 'away' | 'approaching' | 'watching'
+            caughtCooldown: false,
+            timers: {
+                dopamineInterval: null,
+                screenTimeout: null,
+                bossTimeout: null
+            }
+        };
+
+        // --- DOM ELEMENTS ---
+        const workBar = document.getElementById('work-bar');
+        const workText = document.getElementById('work-text');
+        const dopamineBar = document.getElementById('dopamine-bar');
+        const dopamineText = document.getElementById('dopamine-text');
+
+        const gameArena = document.getElementById('game-arena');
+        const monitorScreen = document.getElementById('monitor-screen');
+        const screenIcon = document.getElementById('screen-icon');
+        const screenLabel = document.getElementById('screen-label');
+        const monitorLed = document.getElementById('monitor-led');
+
+        const phoneWrapper = document.getElementById('phone-wrapper');
+        const shortsViewport = document.getElementById('shorts-viewport');
+        const shortCard = document.getElementById('short-card');
+        const shortRewardBadge = document.getElementById('short-reward-badge');
+        const shortEmoji = document.getElementById('short-emoji');
+        const shortTitle = document.getElementById('short-title');
+        const shortChannel = document.getElementById('short-channel');
+        const nextShortBtn = document.getElementById('next-short-btn');
+
+        const adOverlay = document.getElementById('ad-overlay');
+        const adEmoji = document.getElementById('ad-emoji');
+        const adTitle = document.getElementById('ad-title');
+        const adCountdownBox = document.getElementById('ad-countdown-box');
+        const adTimerText = document.getElementById('ad-timer-text');
+        const skipAdBtn = document.getElementById('skip-ad-btn');
+
+        const togglePhoneBtn = document.getElementById('toggle-phone-btn');
+        const phoneBtnIcon = document.getElementById('phone-btn-icon');
+        const phoneBtnText = document.getElementById('phone-btn-text');
+
+        const bossWarning = document.getElementById('boss-warning');
+        const bossEntity = document.getElementById('boss-entity');
+        const bossBubble = document.getElementById('boss-bubble');
+        const bossMouth = document.getElementById('boss-mouth');
+
+        const overlayModal = document.getElementById('overlay-modal');
+        const modalEmoji = document.getElementById('modal-emoji');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const modalRules = document.getElementById('modal-rules');
+        const startBtn = document.getElementById('start-btn');
+
+        // --- WEB AUDIO SYNTHESIZER (Zero external audio dependencies) ---
+        let audioCtx = null;
+        function playTone(freq, type = 'sine', duration = 0.1, vol = 0.12) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // Ignore audio errors if blocked by browser
+            }
+        }
+
+        // --- FLOATING FEEDBACK & VISUAL EFFECTS ---
+        function spawnFloatingText(text, colorClass, x, y) {
+            const el = document.createElement('div');
+            el.className = `floating-pop text-sm sm:text-base ${colorClass}`;
+            el.textContent = text;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 750);
+        }
+
+        function triggerShake() {
+            gameArena.classList.remove('shake-effect');
+            void gameArena.offsetWidth;
+            gameArena.classList.add('shake-effect');
+        }
+
+        // --- HUD UPDATES & WIN/LOSS CHECKS ---
+        function updateHUD() {
+            state.workPoints = Math.max(0, Math.min(100, state.workPoints));
+            state.dopamine = Math.max(0, Math.min(100, state.dopamine));
+
+            workBar.style.width = `${state.workPoints}%`;
+            workText.textContent = `${state.workPoints} / 100`;
+
+            const displayDopamine = Math.round(state.dopamine);
+            dopamineBar.style.width = `${state.dopamine}%`;
+            dopamineText.textContent = `${displayDopamine}%`;
+
+            if (state.dopamine <= 20) {
+                dopamineText.classList.add('text-red-400', 'animate-pulse');
+            } else {
+                dopamineText.classList.remove('text-red-400', 'animate-pulse');
+            }
+
+            if (state.isPlaying) {
+                if (state.workPoints >= 100) {
+                    endGame(true);
+                } else if (state.dopamine <= 0) {
+                    endGame(false, 'Your Dopamine hit 0% and your brain completely checked out!');
+                }
+            }
+        }
+
+        // --- COMPUTER MONITOR WORK LOGIC ---
+        function setMonitorState(isBlue) {
+            state.isScreenBlue = isBlue;
+            if (isBlue) {
+                monitorScreen.classList.remove('screen-black');
+                monitorScreen.classList.add('screen-blue');
+                screenIcon.textContent = '📊';
+                screenIcon.classList.remove('opacity-30');
+                screenLabel.textContent = 'TAP TO WORK!';
+                screenLabel.className = 'mono text-xs sm:text-sm font-extrabold tracking-widest uppercase text-white drop-shadow';
+                monitorLed.className = 'w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
+            } else {
+                monitorScreen.classList.remove('screen-blue');
+                monitorScreen.classList.add('screen-black');
+                screenIcon.textContent = '💤';
+                screenIcon.classList.add('opacity-30');
+                screenLabel.textContent = 'STANDBY...';
+                screenLabel.className = 'mono text-xs sm:text-sm font-bold tracking-widest uppercase text-slate-500';
+                monitorLed.className = 'w-2 h-2 rounded-full bg-amber-500';
+            }
+        }
+
+        function scheduleNextScreenToggle() {
+            clearTimeout(state.timers.screenTimeout);
+            if (!state.isPlaying) return;
+
+            // Blue stays active for 0.85s–1.4s; Black lasts 0.6s–1.6s
+            const delay = state.isScreenBlue
+                ? 850 + Math.random() * 550
+                : 600 + Math.random() * 1000;
+
+            state.timers.screenTimeout = setTimeout(() => {
+                if (!state.isPlaying) return;
+                setMonitorState(!state.isScreenBlue);
+                scheduleNextScreenToggle();
+            }, delay);
+        }
+
+        monitorScreen.addEventListener('click', (e) => {
+            if (!state.isPlaying) return;
+
+            const rect = monitorScreen.getBoundingClientRect();
+            const x = e.clientX || (rect.left + rect.width / 2);
+            const y = e.clientY || (rect.top + rect.height / 2);
+
+            if (state.isScreenBlue) {
+                state.workPoints += 2;
+                playTone(620, 'triangle', 0.09, 0.14);
+                spawnFloatingText('+2 WORK', 'text-sky-300', x, y);
+                // Turn black right after a successful tap for snappy rhythm
+                setMonitorState(false);
+                scheduleNextScreenToggle();
+            } else {
+                state.workPoints -= 1;
+                playTone(150, 'sawtooth', 0.16, 0.15);
+                spawnFloatingText('-1 MISTAP!', 'text-red-400', x, y);
+                triggerShake();
+            }
+            updateHUD();
+        });
+
+        // --- PHONE & YOUTUBE SHORTS LOGIC ---
+        const shortTopics = [
+            { emoji: '🔥', title: 'Satisfying Hydraulic Press #99', channel: '@press_master' },
+            { emoji: '🐱', title: 'Cat Jumps Into Tiny Box Fails', channel: '@meow_clips' },
+            { emoji: '🏎️', title: '0 to 200 MPH in 3 Seconds?!', channel: '@speed_demon' },
+            { emoji: '🍜', title: 'Spicy Ramen Challenge at 3AM', channel: '@noodle_king' },
+            { emoji: '🎮', title: 'Impossible Parkour Clutch!!', channel: '@gamer_god' },
+            { emoji: '🧪', title: 'Elephant Toothpaste Explosion!', channel: '@science_bro' },
+            { emoji: '🛹', title: '900 Kickflip Down 20 Stairs', channel: '@skate_vibes' },
+            { emoji: '🐶', title: 'Golden Retriever Steals Pizza', channel: '@good_boi' }
+        ];
+
+        const adTopics = [
+            { emoji: '⚔️', title: 'EPIC HEROES: DOWNLOAD FREE!' },
+            { emoji: '🥤', title: 'HYPER-CAFFEINE ENERGY DRINK' },
+            { emoji: '📈', title: 'LEARN CRYPTO IN 5 MINUTES!' },
+            { emoji: '🧹', title: 'TURBO VACUUM 9000 PRO' },
+            { emoji: '🧩', title: '99% OF PEOPLE FAIL THIS PUZZLE' }
+        ];
+
+        function triggerAd() {
+            state.isAdActive = true;
+            state.adCanSkip = false;
+            state.adStartTime = Date.now();
+
+            const ad = adTopics[Math.floor(Math.random() * adTopics.length)];
+            adEmoji.textContent = ad.emoji;
+            adTitle.textContent = ad.title;
+
+            adCountdownBox.classList.remove('hidden');
+            adTimerText.textContent = '2.0s';
+            skipAdBtn.classList.add('hidden');
+            adOverlay.classList.remove('hidden');
+
+            // Lock the "Put Phone Down" button visually while Ad is active
+            phoneBtnIcon.textContent = '🔒';
+            phoneBtnText.textContent = 'Locked! Watch Ad & Tap Skip';
+            togglePhoneBtn.className = 'w-full max-w-md py-3.5 px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide uppercase shadow-lg transition-all flex items-center justify-center gap-2.5 bg-amber-950/90 text-amber-300 border border-amber-500/50 cursor-not-allowed';
+
+            playTone(260, 'square', 0.14, 0.12);
+        }
+
+        function updateAdProgress() {
+            if (!state.isAdActive) return;
+            const elapsed = (Date.now() - state.adStartTime) / 1000;
+            const remaining = Math.max(0, 2.0 - elapsed);
+
+            if (remaining > 0) {
+                adTimerText.textContent = `${remaining.toFixed(1)}s`;
+            } else if (!state.adCanSkip) {
+                state.adCanSkip = true;
+                adCountdownBox.classList.add('hidden');
+                skipAdBtn.classList.remove('hidden');
+                playTone(540, 'sine', 0.09, 0.12);
+            }
+        }
+
+        function clearAdState() {
+            state.isAdActive = false;
+            state.adCanSkip = false;
+            adOverlay.classList.add('hidden');
+        }
+
+        skipAdBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!state.isPlaying || !state.isAdActive || !state.adCanSkip) return;
+
+            clearAdState();
+            // Restore active phone button state
+            phoneBtnIcon.textContent = '💻';
+            phoneBtnText.textContent = 'Put Phone Down (Back to Work)';
+            togglePhoneBtn.className = 'w-full max-w-md py-3.5 px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide uppercase shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40';
+
+            playTone(640, 'sine', 0.08, 0.12);
+            // Load the next actual Short without granting dopamine for the Ad
+            loadNextShort(false, e.clientX, e.clientY, true);
+        });
+
+        function generateRandomGradient() {
+            const hue1 = Math.floor(Math.random() * 360);
+            const hue2 = (hue1 + 45 + Math.floor(Math.random() * 90)) % 360;
+            const angle = Math.floor(Math.random() * 360);
+            return `linear-gradient(${angle}deg, hsl(${hue1}, 82%, 52%), hsl(${hue2}, 85%, 42%))`;
+        }
+
+        function getWatchSeconds() {
+            if (!state.shortStartTime) return 0;
+            return (Date.now() - state.shortStartTime) / 1000;
+        }
+
+        function calculateShortDopamine(seconds) {
+            if (seconds < 0.5) return 0;
+            return Math.min(8, Math.floor(seconds * 2));
+        }
+
+        function updateShortBadge() {
+            const watched = getWatchSeconds();
+            const reward = calculateShortDopamine(watched);
+            if (reward === 0) {
+                shortRewardBadge.textContent = 'Watch 0.5s+';
+                shortRewardBadge.className = 'text-[11px] font-bold bg-black/45 px-2.5 py-0.5 rounded-full text-white/70 transition-colors';
+            } else if (reward >= 8) {
+                shortRewardBadge.textContent = '+8% MAX!';
+                shortRewardBadge.className = 'text-[11px] font-extrabold bg-emerald-500/80 px-2.5 py-0.5 rounded-full text-white transition-colors';
+            } else {
+                shortRewardBadge.textContent = `+${reward}% Ready`;
+                shortRewardBadge.className = 'text-[11px] font-extrabold bg-pink-500/80 px-2.5 py-0.5 rounded-full text-white transition-colors';
+            }
+        }
+
+        function loadNextShort(giveDopamine = true, clientX = null, clientY = null, skipAdRoll = false) {
+            if (state.isAdActive) {
+                const rect = shortsViewport.getBoundingClientRect();
+                spawnFloatingText('MUST SKIP AD FIRST!', 'text-amber-300', clientX || (rect.left + rect.width / 2), clientY || (rect.top + rect.height / 2));
+                playTone(140, 'sawtooth', 0.12, 0.12);
+                return;
+            }
+
+            if (giveDopamine) {
+                const watched = getWatchSeconds();
+                const reward = calculateShortDopamine(watched);
+                const rect = shortsViewport.getBoundingClientRect();
+                const x = clientX || (rect.left + rect.width / 2);
+                const y = clientY || (rect.top + rect.height / 2);
+
+                if (reward > 0) {
+                    state.dopamine += reward;
+                    playTone(760 + Math.min(reward * 25, 300), 'sine', 0.11, 0.14);
+                    spawnFloatingText(`+${reward}% DOPAMINE`, 'text-pink-300', x, y);
+                } else {
+                    playTone(180, 'triangle', 0.12, 0.12);
+                    spawnFloatingText('TOO FAST! (0%)', 'text-amber-300', x, y);
+                }
+                updateHUD();
+
+                // 15% chance of an unskippable 2s Ad appearing on scroll
+                if (!skipAdRoll && Math.random() < 0.15) {
+                    triggerAd();
+                    return;
+                }
+            }
+
+            state.shortStartTime = Date.now();
+            updateShortBadge();
+
+            const topic = shortTopics[Math.floor(Math.random() * shortTopics.length)];
+            shortCard.style.background = generateRandomGradient();
+            shortEmoji.textContent = topic.emoji;
+            shortTitle.textContent = topic.title;
+            shortChannel.textContent = topic.channel;
+
+            shortCard.classList.remove('short-animate');
+            void shortCard.offsetWidth;
+            shortCard.classList.add('short-animate');
+        }
+
+        function setPhoneState(isOut) {
+            state.isPhoneOut = isOut;
+            if (isOut) {
+                state.shortStartTime = Date.now();
+                updateShortBadge();
+                phoneWrapper.classList.add('active');
+                phoneBtnIcon.textContent = '💻';
+                phoneBtnText.textContent = 'Put Phone Down (Back to Work)';
+                togglePhoneBtn.className = 'w-full max-w-md py-3.5 px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide uppercase shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40';
+                checkBossCatch();
+            } else {
+                clearAdState();
+                phoneWrapper.classList.remove('active');
+                phoneBtnIcon.textContent = '📱';
+                phoneBtnText.textContent = 'Pull Out Phone (Watch Shorts)';
+                togglePhoneBtn.className = 'w-full max-w-md py-3.5 px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide uppercase shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2.5 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white border border-pink-400/30';
+            }
+        }
+
+        togglePhoneBtn.addEventListener('click', (e) => {
+            if (!state.isPlaying) return;
+            if (state.isPhoneOut && state.isAdActive) {
+                const rect = togglePhoneBtn.getBoundingClientRect();
+                spawnFloatingText('LOCKED BY AD! TAP SKIP AD', 'text-amber-300', e.clientX || (rect.left + rect.width / 2), rect.top - 12);
+                playTone(140, 'sawtooth', 0.14, 0.14);
+                triggerShake();
+                return;
+            }
+            setPhoneState(!state.isPhoneOut);
+            playTone(state.isPhoneOut ? 420 : 300, 'sine', 0.08, 0.1);
+        });
+
+        nextShortBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!state.isPlaying || !state.isPhoneOut) return;
+            loadNextShort(true, e.clientX, e.clientY);
+        });
+
+        // Touch & Mouse Swipe Up Support on Shorts Viewport
+        let swipeStartY = null;
+        shortsViewport.addEventListener('touchstart', (e) => {
+            swipeStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        shortsViewport.addEventListener('touchend', (e) => {
+            if (swipeStartY === null || !state.isPlaying || !state.isPhoneOut) return;
+            const touch = e.changedTouches[0];
+            const deltaY = swipeStartY - touch.clientY;
+            if (deltaY > 30) {
+                loadNextShort(true, touch.clientX, touch.clientY);
+            }
+            swipeStartY = null;
+        });
+
+        shortsViewport.addEventListener('mousedown', (e) => {
+            swipeStartY = e.clientY;
+        });
+
+        shortsViewport.addEventListener('mouseup', (e) => {
+            if (swipeStartY === null || !state.isPlaying || !state.isPhoneOut) return;
+            const deltaY = swipeStartY - e.clientY;
+            if (deltaY > 30) {
+                loadNextShort(true, e.clientX, e.clientY);
+            }
+            swipeStartY = null;
+        });
+
+        // --- THE BOSS PATROL LOGIC ---
+        function checkBossCatch() {
+            if (!state.isPlaying || state.caughtCooldown) return;
+            if (state.bossStatus === 'watching' && state.isPhoneOut) {
+                state.caughtCooldown = true;
+                state.workPoints -= 25;
+
+                bossBubble.textContent = '🤬 OFF YOUR PHONE!!';
+                bossBubble.className = 'mb-1 px-3 py-1 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-red-600 text-white border border-red-300 shadow-lg animate-bounce';
+                bossMouth.setAttribute('d', 'M49,69 Q60,57 71,69');
+
+                playTone(110, 'sawtooth', 0.35, 0.22);
+                spawnFloatingText('-25 CAUGHT BY BOSS!', 'text-red-500 text-lg', window.innerWidth / 2, window.innerHeight * 0.38);
+                triggerShake();
+                updateHUD();
+            }
+        }
+
+        function scheduleBossPatrol() {
+            clearTimeout(state.timers.bossTimeout);
+            if (!state.isPlaying) return;
+
+            state.bossStatus = 'away';
+            state.caughtCooldown = false;
+            bossWarning.classList.add('hidden');
+            bossEntity.classList.add('opacity-0', 'translate-y-12');
+
+            // Boss approaches every 4.5 to 8.5 seconds
+            const awayDuration = 4500 + Math.random() * 4000;
+
+            state.timers.bossTimeout = setTimeout(() => {
+                if (!state.isPlaying) return;
+
+                // Phase 1: Warning footsteps (1.4 seconds to hide phone)
+                state.bossStatus = 'approaching';
+                bossWarning.classList.remove('hidden');
+                playTone(220, 'sine', 0.08, 0.08);
+
+                state.timers.bossTimeout = setTimeout(() => {
+                    if (!state.isPlaying) return;
+
+                    // Phase 2: Boss arrives at cubicle and watches for 2.2 seconds
+                    state.bossStatus = 'watching';
+                    bossWarning.classList.add('hidden');
+                    bossBubble.textContent = '👀 Checking desk...';
+                    bossBubble.className = 'mb-1 px-3 py-1 rounded-xl text-xs font-extrabold uppercase tracking-wide bg-slate-800 text-amber-300 border border-amber-400/60 shadow-lg';
+                    bossMouth.setAttribute('d', 'M51,66 Q60,61 69,66');
+                    bossEntity.classList.remove('opacity-0', 'translate-y-12');
+
+                    checkBossCatch();
+
+                    state.timers.bossTimeout = setTimeout(() => {
+                        if (!state.isPlaying) return;
+                        scheduleBossPatrol();
+                    }, 2200);
+                }, 1400);
+            }, awayDuration);
+        }
+
+        // --- DOPAMINE DRAIN LOOP ---
+        function startDopamineLoop() {
+            clearInterval(state.timers.dopamineInterval);
+            // Runs every 100ms for responsive Short watch-time badge & smooth 2%/sec dopamine drain
+            state.timers.dopamineInterval = setInterval(() => {
+                if (!state.isPlaying) return;
+
+                if (!state.isPhoneOut) {
+                    state.dopamine -= 0.2; // 0.2% every 100ms = 2% per second
+                    updateHUD();
+                } else if (state.isAdActive) {
+                    updateAdProgress();
+                } else {
+                    updateShortBadge();
+                }
+
+                // Continuous check in case phone was pulled out mid-inspection
+                if (state.bossStatus === 'watching' && state.isPhoneOut) {
+                    checkBossCatch();
+                }
+            }, 100);
+        }
+
+        // --- GAME LIFECYCLE ---
+        function startGame() {
+            state.isPlaying = true;
+            state.workPoints = 0;
+            state.dopamine = 50;
+            state.caughtCooldown = false;
+            clearAdState();
+
+            setPhoneState(false);
+            setMonitorState(false);
+            loadNextShort(false);
+            updateHUD();
+
+            overlayModal.classList.add('hidden');
+
+            startDopamineLoop();
+            scheduleNextScreenToggle();
+            scheduleBossPatrol();
+        }
+
+        function endGame(isWin, customReason = '') {
+            state.isPlaying = false;
+            clearInterval(state.timers.dopamineInterval);
+            clearTimeout(state.timers.screenTimeout);
+            clearTimeout(state.timers.bossTimeout);
+
+            setPhoneState(false);
+            setMonitorState(false);
+            bossWarning.classList.add('hidden');
+            bossEntity.classList.add('opacity-0', 'translate-y-12');
+
+            modalRules.classList.add('hidden');
+            overlayModal.classList.remove('hidden');
+
+            if (isWin) {
+                playTone(523.25, 'triangle', 0.15, 0.15);
+                setTimeout(() => playTone(659.25, 'triangle', 0.15, 0.15), 120);
+                setTimeout(() => playTone(783.99, 'triangle', 0.3, 0.18), 240);
+
+                modalEmoji.textContent = '🏆🎉';
+                modalTitle.textContent = 'SHIFT COMPLETE!';
+                modalTitle.className = 'text-2xl sm:text-3xl font-extrabold text-sky-400 mb-2';
+                modalDesc.innerHTML = `You reached <span class="text-sky-300 font-bold">100 Work Points</span> with <span class="text-pink-400 font-bold">${Math.round(state.dopamine)}% Dopamine</span> to spare!`;
+                startBtn.textContent = 'Work Another Shift';
+            } else {
+                playTone(180, 'sawtooth', 0.25, 0.18);
+                setTimeout(() => playTone(130, 'sawtooth', 0.4, 0.2), 180);
+
+                modalEmoji.textContent = '💀📉';
+                modalTitle.textContent = 'GAME OVER';
+                modalTitle.className = 'text-2xl sm:text-3xl font-extrabold text-rose-500 mb-2';
+                modalDesc.innerHTML = `${customReason}<br><span class="text-slate-400 text-xs mt-2 block">Final Score: ${state.workPoints} / 100 Work Points</span>`;
+                startBtn.textContent = 'Try Again';
+            }
+        }
+
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>

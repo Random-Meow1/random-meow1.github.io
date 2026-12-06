@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cluck & Toss: Enrichment Chaos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 65%, #8FBC8F 65%, #556B2F 100%);
+            width: 100vw;
+            height: 100vh;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        .ui-element {
+            position: absolute;
+            z-index: 10;
+            transition: transform 0.1s ease-out;
+        }
+        .hud-card {
+            background: rgba(255, 253, 240, 0.95);
+            border: 4px solid #8B4513;
+            border-radius: 20px;
+            box-shadow: 0 6px 0 #5C2E0E, 0 10px 20px rgba(0,0,0,0.2);
+            padding: 8px 14px;
+        }
+        .btn-wood {
+            background: linear-gradient(180deg, #FFA500 0%, #FF8C00 100%);
+            border: 3px solid #8B4513;
+            border-radius: 16px;
+            box-shadow: 0 5px 0 #8B4513;
+            color: white;
+            text-shadow: 1px 1px 0 #8B4513;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        .btn-wood:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #8B4513;
+        }
+        .upgrade-card {
+            background: #FFFDF0;
+            border: 4px solid #D97706;
+            border-radius: 24px;
+            box-shadow: 0 8px 0 #92400E, 0 15px 25px rgba(0,0,0,0.3);
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+        .upgrade-card:hover {
+            transform: scale(1.04) translateY(-4px);
+            border-color: #16A34A;
+        }
+        .upgrade-card:active {
+            transform: scale(0.98);
+        }
+        @keyframes pulse-alert {
+            0%, 100% { transform: translate(-50%, 0) scale(1); }
+            50% { transform: translate(-50%, -3px) scale(1.04); }
+        }
+        .event-banner {
+            animation: pulse-alert 0.9s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Top Bar (Detachable UI Elements for Endgame Chaos) -->
+    <div id="hud-money" class="ui-element hud-card top-3 left-3 sm:top-4 sm:left-4 flex items-center gap-2 sm:gap-3">
+        <span class="text-2xl sm:text-3xl">💰</span>
+        <div>
+            <div class="text-[10px] sm:text-xs font-bold text-amber-800 uppercase tracking-wider">Money</div>
+            <div id="money-display" class="text-lg sm:text-3xl font-bold text-green-700">$0</div>
+        </div>
+    </div>
+
+    <div id="hud-milestone" class="ui-element hud-card top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end min-w-[145px] sm:min-w-[210px]">
+        <div class="flex items-center gap-1.5">
+            <span class="text-[10px] sm:text-xs font-bold text-amber-800 uppercase">Next Milestone:</span>
+            <span id="milestone-target" class="text-xs sm:text-base font-bold text-amber-900">$10</span>
+        </div>
+        <div class="w-full h-3 sm:h-4 bg-amber-200 rounded-full overflow-hidden border-2 border-amber-800 mt-1">
+            <div id="milestone-bar" class="h-full bg-gradient-to-r from-green-500 to-emerald-400 transition-all duration-150" style="width: 0%;"></div>
+        </div>
+        <div class="text-[10px] sm:text-[11px] font-bold text-amber-700 mt-1">
+            Level <span id="player-level">1</span> • Upgrade in <span id="upgrade-timer-display">20.0s</span>
+        </div>
+    </div>
+
+    <div id="hud-stats" class="ui-element hud-card top-20 sm:top-24 left-3 sm:left-4 text-[11px] sm:text-xs text-amber-900 flex flex-wrap gap-2 sm:gap-3 max-w-[92vw]">
+        <div title="Chickens">🐔 <b id="stat-chickens">2</b></div>
+        <div title="Toys">🧸 <b id="stat-toys">2</b></div>
+        <div title="Eggs per lay">🥚 <b id="stat-eggs">1x</b></div>
+        <div title="Egg Worth">💎 <b id="stat-worth">$1</b></div>
+        <div title="Auto Enrichment">🤖 <b id="stat-auto">0</b></div>
+        <div title="Increased Fences">🚧 <b id="stat-fences">0</b></div>
+        <div title="Egg Shield">🛡️ <b id="stat-shield">0</b></div>
+        <div title="Roof Expansion">🏠 <b id="stat-roof">0</b></div>
+        <div title="Good Deeds (Santa Multiplier)">🎅 <b id="stat-santa">1.5x</b></div>
+    </div>
+
+    <!-- Active Weather / Danger Banner -->
+    <div id="event-banner" class="hidden ui-element event-banner top-36 sm:top-36 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full border-3 border-amber-950 font-bold text-xs sm:text-sm shadow-lg whitespace-nowrap pointer-events-none">
+        ⚠️ EVENT ACTIVE!
+    </div>
+
+    <button id="sound-toggle" class="ui-element btn-wood bottom-3 right-3 sm:bottom-5 sm:right-5 px-3 py-2 text-sm sm:text-base flex items-center gap-1">
+        <span id="sound-icon">🔊</span> <span class="hidden sm:inline">Sound</span>
+    </button>
+
+    <div id="instruction-banner" class="ui-element bottom-4 left-1/2 -translate-x-1/2 bg-black/65 text-white px-4 py-2 rounded-full text-xs sm:text-sm font-semibold pointer-events-none text-center max-w-[90vw]">
+        Flick toys at chickens! Drag green bowl to catch eggs! Tap predators or sand piles to clear them!
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#FFFDF0] border-4 border-amber-800 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div class="text-5xl sm:text-6xl mb-3">🐔🧸🥣</div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-amber-900 mb-2">Cluck & Toss</h1>
+            <p class="text-amber-800 text-sm sm:text-base mb-5 leading-relaxed">
+                Fling toys at chickens to boost <b>Enrichment</b> and catch eggs in your <b>Big Green Bowl</b>! Watch out for sneaky <b>Foxes</b>, <b>Snakes</b>, and wild <b>Weather</b>—or welcome <b>Santa</b> during a Snowstorm!
+            </p>
+            <button id="start-btn" class="btn-wood w-full py-4 text-xl sm:text-2xl tracking-wide">
+                START CLUCKING!
+            </button>
+        </div>
+    </div>
+
+    <!-- Milestone Upgrade Modal -->
+    <div id="upgrade-modal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-amber-100 border-4 border-amber-900 rounded-3xl max-w-3xl w-full p-5 sm:p-8 text-center shadow-2xl">
+            <div class="inline-block bg-amber-500 text-white font-bold px-4 py-1 rounded-full text-xs sm:text-sm uppercase tracking-wider mb-2 border-2 border-amber-900">
+                20 Seconds Passed! Level Up!
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-bold text-amber-950 mb-1">Choose an Upgrade</h2>
+            <p class="text-amber-800 text-xs sm:text-sm mb-5">Pick 1 of 3 enhancements to grow & protect your coop!</p>
+            
+            <div id="upgrade-cards-container" class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5">
+                <!-- Cards injected dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Screen (After UI Collapse) -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4">
+        <div class="pointer-events-auto bg-[#FFFDF0]/95 border-4 border-green-600 rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center shadow-2xl transform transition-all scale-100">
+            <div class="text-6xl mb-2">🏆🐔💥</div>
+            <h1 class="text-3xl sm:text-5xl font-bold text-green-700 mb-2">MAXIMUM OVERPOWER!</h1>
+            <p class="text-amber-900 font-semibold text-base sm:text-lg mb-4">
+                Your chickens achieved Peak Enrichment! The sheer egg-laying velocity shattered the fourth wall and broke the UI!
+            </p>
+            <div class="bg-amber-100 rounded-2xl p-4 mb-6 border-2 border-amber-300 text-amber-900 text-sm sm:text-base">
+                <div>Final Fortune: <b id="final-money" class="text-green-700 text-xl">$0</b></div>
+                <div>Final Level: <b id="final-level">1</b></div>
+            </div>
+            <button id="restart-btn" class="btn-wood w-full py-3.5 text-xl">
+                PLAY AGAIN
+            </button>
+        </div>
+    </div>
+
+<script>
+/**
+ * CLUCK & TOSS: ENRICHMENT CHAOS
+ * Complete single-file physics & arcade game with custom milestones, predators, weather, and upgrades.
+ */
+
+// --- SOUND ENGINE (Tone.js) ---
+let soundEnabled = true;
+let audioInitialized = false;
+let synth, polySynth, membraneSynth;
+
+function initAudio() {
+    if (audioInitialized) return;
+    try {
+        Tone.start();
+        synth = new Tone.Synth({
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
+        }).toDestination();
+        
+        polySynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.35 }
+        }).toDestination();
+
+        membraneSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.02,
+            octaves: 3,
+            envelope: { attack: 0.001, decay: 0.15, sustain: 0 }
+        }).toDestination();
+        
+        audioInitialized = true;
+    } catch (e) {
+        console.warn("Audio init skipped:", e);
+    }
+}
+
+function playSound(type) {
+    if (!soundEnabled || !audioInitialized) return;
+    const now = Tone.now();
+    try {
+        if (type === 'boing') {
+            membraneSynth.triggerAttackRelease("C3", "16n", now);
+        } else if (type === 'cluck') {
+            synth.triggerAttackRelease("G4", "32n", now);
+            synth.triggerAttackRelease("E4", "32n", now + 0.06);
+        } else if (type === 'catch') {
+            synth.triggerAttackRelease("C5", "32n", now);
+            synth.triggerAttackRelease("G5", "16n", now + 0.04);
+        } else if (type === 'levelup') {
+            polySynth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "8n", now);
+        } else if (type === 'santa') {
+            polySynth.triggerAttackRelease(["E5", "E5", "E5", "G5", "C5", "D5", "E5"], "16n", now);
+        } else if (type === 'thunder') {
+            membraneSynth.triggerAttackRelease("D1", "2n", now);
+        } else if (type === 'danger') {
+            synth.triggerAttackRelease("A2", "16n", now);
+            synth.triggerAttackRelease("F2", "16n", now + 0.08);
+        } else if (type === 'crash') {
+            membraneSynth.triggerAttackRelease("G1", "4n", now);
+        }
+    } catch (e) {}
+}
+
+document.getElementById('sound-toggle').addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+});
+
+// --- MILESTONE SEQUENCE GENERATOR ---
+// Pattern: $10, $20, $30, $40, $50, $75, $100, $200, $300, $400, $500, $750, $1K, $2K...
+const MILESTONE_STEPS = [1, 2, 3, 4, 5, 7.5];
+function getMilestoneForIndex(index) {
+    const decade = Math.floor(index / MILESTONE_STEPS.length) + 1;
+    const step = MILESTONE_STEPS[index % MILESTONE_STEPS.length];
+    return step * Math.pow(10, decade);
+}
+
+// --- NUMBER FORMATTING ---
+function formatMoney(num) {
+    if (num < 1000) {
+        return '$' + (Number.isInteger(num) ? num.toLocaleString() : Math.floor(num).toLocaleString());
+    }
+    const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
+    const tier = Math.floor(Math.log10(num) / 3);
+    if (tier >= suffixes.length) return '$' + num.toExponential(2);
+    const scale = Math.pow(10, tier * 3);
+    const scaled = num / scale;
+    // Clean formatting so $7.5K displays as $7.5K cleanly
+    const formatted = scaled % 1 === 0 ? scaled.toFixed(0) : parseFloat(scaled.toFixed(2)).toString();
+    return '$' + formatted + suffixes[tier];
+}
+
+// --- CANVAS & RESIZE SETUP ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let width = window.innerWidth;
+let height = window.innerHeight;
+
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    updateLayoutPositions();
+}
+window.addEventListener('resize', resizeCanvas);
+
+// --- GAME CONSTANTS & UPGRADE POOL ---
+const TOY_TYPES = [
+    { emoji: '🧶', name: 'Yarn Ball', color: '#EF4444', radius: 22, bounce: 0.85 },
+    { emoji: '🔔', name: 'Jingle Bell', color: '#F59E0B', radius: 20, bounce: 0.9 },
+    { emoji: '🦆', name: 'Rubber Duck', color: '#FACC15', radius: 23, bounce: 0.88 },
+    { emoji: '🎾', name: 'Tennis Ball', color: '#84CC16', radius: 20, bounce: 0.94 },
+    { emoji: '🧸', name: 'Mini Bear', color: '#B45309', radius: 25, bounce: 0.8 }
+];
+
+const UPGRADE_POOL = [
+    {
+        id: 'chickens',
+        name: 'More Chickens',
+        icon: '🐔',
+        desc: 'Adds +2 Chickens to the roost (up to 22) & boosts lay speed!',
+        color: 'bg-orange-100 border-orange-500'
+    },
+    {
+        id: 'toys',
+        name: 'More Toys',
+        icon: '🧸',
+        desc: 'Spawns +2 bouncy toys & increases enrichment per hit!',
+        color: 'bg-pink-100 border-pink-500'
+    },
+    {
+        id: 'eggs',
+        name: 'More Eggs',
+        icon: '🥚',
+        desc: 'Chickens lay +1 extra egg per burst & lay faster!',
+        color: 'bg-yellow-100 border-yellow-500'
+    },
+    {
+        id: 'worth',
+        name: 'More Worth Per Egg',
+        icon: '💎',
+        desc: 'Multiplies the cash value of every egg caught by 2x!',
+        color: 'bg-emerald-100 border-emerald-500'
+    },
+    {
+        id: 'auto',
+        name: 'Auto Enrichment',
+        icon: '🤖',
+        desc: 'Auto-launches toys & passively pumps enrichment every second!',
+        color: 'bg-blue-100 border-blue-500'
+    },
+    {
+        id: 'fences',
+        name: 'Increased Fences',
+        icon: '🚧',
+        desc: 'Reinforces coop perimeter—reduces Fox spawns & slows them down!',
+        color: 'bg-amber-200 border-amber-700'
+    },
+    {
+        id: 'shield',
+        name: 'Egg Shield',
+        icon: '🛡️',
+        desc: 'Protects falling eggs—Snakes bounce off and struggle to eat eggs!',
+        color: 'bg-cyan-100 border-cyan-600'
+    },
+    {
+        id: 'roof',
+        name: 'Roof Expansion',
+        icon: '🏠',
+        desc: 'Sturdier shelter—Thunderstorms, Windstorms & Sandstorms occur less often!',
+        color: 'bg-stone-200 border-stone-600'
+    },
+    {
+        id: 'goodDeeds',
+        name: 'Good Deeds',
+        icon: '🎅',
+        desc: 'Increases Santa’s Snowstorm money multiplier by +0.1x per level!',
+        color: 'bg-red-100 border-red-600'
+    }
+];
+
+let state = {};
+let chickens = [];
+let toys = [];
+let eggs = [];
+let foxes = [];
+let snakes = [];
+let particles = [];
+let floatingTexts = [];
+let weatherParticles = [];
+let fallingUIElements = [];
+
+// Bowl
+const bowl = {
+    x: width / 2,
+    y: height - 90,
+    width: 150,
+    height: 55,
+    targetX: width / 2
+};
+
+// Pointer / Drag Interaction
+let activeDragToy = null;
+let draggingBowl = false;
+let pointerHistory = [];
+
+function updateLayoutPositions() {
+    state.roostY = Math.max(165, height * 0.28);
+    state.groundY = height - 25;
+    bowl.y = height - 75;
+    bowl.width = Math.min(260, Math.max(130, width * 0.16 + (state.level * 2.5)));
+    repositionChickens();
+}
+
+// --- ENTITY CLASSES ---
+class Chicken {
+    constructor(index) {
+        this.index = index;
+        this.x = width / 2;
+        this.y = state.roostY;
+        this.enrichment = 25; // 0 to 100
+        this.layCooldown = Math.random() * 2 + 1;
+        this.bobOffset = Math.random() * Math.PI * 2;
+        this.squish = 0;
+        this.facing = Math.random() > 0.5 ? 1 : -1;
+        this.isGolden = false;
+        this.scared = false;
+    }
+
+    update(dt) {
+        this.scared = (state.weather.type === 'thunderstorm');
+
+        if (this.scared) {
+            // Thunderstorm scares chickens so they cannot be enriched!
+            this.enrichment = Math.max(0, this.enrichment - 4 * dt);
+            this.isGolden = false;
+            return;
+        }
+
+        const netChange = (state.autoEnrichmentRate * 2.5) - 3.0;
+        this.enrichment = Math.max(5, Math.min(100, this.enrichment + netChange * dt));
+        this.isGolden = this.enrichment >= 85;
+
+        if (this.squish > 0) {
+            this.squish = Math.max(0, this.squish - dt * 5);
+        }
+
+        const speedMultiplier = (0.35 + (this.enrichment / 100) * 2.4) * (1 + (state.upgrades.chickens - 1) * 0.22);
+        this.layCooldown -= dt * speedMultiplier;
+
+        if (this.layCooldown <= 0) {
+            this.layEgg();
+            this.layCooldown = Math.max(0.18, 2.2 - (this.enrichment / 100) * 1.4);
+        }
+    }
+
+    layEgg() {
+        this.squish = 1;
+        playSound('cluck');
+        const count = state.eggsPerLay + (this.isGolden ? 1 : 0);
+        for (let i = 0; i < count; i++) {
+            const spreadVx = (Math.random() - 0.5) * 180 + (i - (count - 1) / 2) * 55;
+            eggs.push(new Egg(this.x, this.y + 15, spreadVx, this.isGolden));
+        }
+        spawnParticles(this.x, this.y + 10, '#FFF8DC', 5);
+    }
+
+    draw(ctx, time) {
+        const shiverX = this.scared ? Math.sin(time * 45 + this.bobOffset) * 4 : 0;
+        const bob = this.scared ? 0 : Math.sin(time * 6 + this.bobOffset) * (2 + (this.enrichment / 25));
+        const scaleX = 1 + this.squish * 0.25;
+        const scaleY = 1 - this.squish * 0.2;
+
+        ctx.save();
+        ctx.translate(this.x + shiverX, this.y - 18 + bob);
+        ctx.scale(scaleX * this.facing, scaleY);
+
+        // Aura if high enrichment (and not scared)
+        if (!this.scared && this.enrichment > 70) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 32, 0, Math.PI * 2);
+            ctx.fillStyle = this.isGolden ? 'rgba(255, 215, 0, 0.35)' : 'rgba(255, 105, 180, 0.2)';
+            ctx.fill();
+        }
+
+        // Body
+        ctx.fillStyle = this.scared ? '#DBEAFE' : (this.isGolden ? '#FFD700' : '#FFFFFF');
+        ctx.strokeStyle = '#78350F';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 22, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Wing
+        ctx.fillStyle = this.isGolden ? '#F59E0B' : '#F3F4F6';
+        ctx.beginPath();
+        ctx.ellipse(-3, 6, 11, 8, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Head
+        ctx.fillStyle = this.scared ? '#DBEAFE' : (this.isGolden ? '#FFD700' : '#FFFFFF');
+        ctx.beginPath();
+        ctx.arc(14, -10, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Comb
+        ctx.fillStyle = '#EF4444';
+        ctx.beginPath();
+        ctx.arc(11, -22, 5, 0, Math.PI * 2);
+        ctx.arc(16, -21, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Beak
+        ctx.fillStyle = '#F97316';
+        ctx.beginPath();
+        ctx.moveTo(24, -12);
+        ctx.lineTo(32, -9);
+        ctx.lineTo(24, -6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Eye (Wide shocked eyes if thunderstorm!)
+        ctx.fillStyle = '#1F2937';
+        ctx.beginPath();
+        ctx.arc(18, -12, this.scared ? 3.8 : 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        if (this.scared) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(19, -13, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+
+        // Enrichment Mini Bar or Scared Icon above chicken
+        if (this.scared) {
+            ctx.font = 'bold 14px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚡😱', this.x, this.y - 46);
+        } else {
+            const barW = 36;
+            const barH = 6;
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(this.x - barW / 2, this.y - 54, barW, barH);
+            ctx.fillStyle = this.isGolden ? '#FACC15' : (this.enrichment > 50 ? '#4ADE80' : '#FB923C');
+            ctx.fillRect(this.x - barW / 2 + 1, this.y - 53, (barW - 2) * (this.enrichment / 100), barH - 2);
+        }
+    }
+}
+
+class Toy {
+    constructor(x, y) {
+        const template = TOY_TYPES[Math.floor(Math.random() * TOY_TYPES.length)];
+        this.emoji = template.emoji;
+        this.color = template.color;
+        this.radius = template.radius;
+        this.bounce = template.bounce;
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 300;
+        this.vy = -200 - Math.random() * 200;
+        this.angle = Math.random() * Math.PI * 2;
+        this.vAngle = (Math.random() - 0.5) * 8;
+        this.isDragged = false;
+        this.hitCooldown = 0;
+        this.buried = false;
+        this.digProgress = 0; // Needs 2 taps or drag to unbury!
+    }
+
+    update(dt) {
+        if (this.hitCooldown > 0) this.hitCooldown -= dt;
+        if (this.buried) return;
+        if (this.isDragged) return;
+
+        // Gravity
+        this.vy += 980 * dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.angle += this.vAngle * dt;
+
+        // Walls
+        if (this.x - this.radius < 0) {
+            this.x = this.radius;
+            this.vx = Math.abs(this.vx) * this.bounce;
+            this.vAngle = -this.vAngle;
+        } else if (this.x + this.radius > width) {
+            this.x = width - this.radius;
+            this.vx = -Math.abs(this.vx) * this.bounce;
+            this.vAngle = -this.vAngle;
+        }
+
+        if (this.y - this.radius < 0) {
+            this.y = this.radius;
+            this.vy = Math.abs(this.vy) * this.bounce;
+        }
+
+        // Ground bounce
+        if (this.y + this.radius > state.groundY) {
+            this.y = state.groundY - this.radius;
+            if (Math.abs(this.vy) > 90) {
+                this.vy = -Math.abs(this.vy) * 0.65;
+                this.vx *= 0.88;
+                this.vAngle = this.vx * 0.02;
+            } else {
+                this.vy = 0;
+                this.vx *= 0.92;
+                this.vAngle *= 0.9;
+            }
+        }
+
+        // Check collision with Foxes (hitting a fox with a toy scares it away!)
+        for (let i = foxes.length - 1; i >= 0; i--) {
+            const f = foxes[i];
+            if (Math.hypot(this.x - f.x, this.y - f.y) < this.radius + 28) {
+                playSound('boing');
+                spawnParticles(f.x, f.y, '#F97316', 12);
+                addFloatingText(f.x, f.y - 30, 'BONK! Fox Scared!', '#EA580C');
+                foxes.splice(i, 1);
+                this.vy = -350;
+                break;
+            }
+        }
+
+        // Check collision with Snakes (bonking a snake scares it away!)
+        for (let i = snakes.length - 1; i >= 0; i--) {
+            const s = snakes[i];
+            if (Math.hypot(this.x - s.x, this.y - s.y) < this.radius + 25) {
+                playSound('boing');
+                spawnParticles(s.x, s.y, '#22C55E', 10);
+                addFloatingText(s.x, s.y - 25, 'BONK! Snake Scared!', '#16A34A');
+                snakes.splice(i, 1);
+                this.vy = -300;
+                break;
+            }
+        }
+
+        // Check collision with Chickens on Roost!
+        if (this.hitCooldown <= 0) {
+            for (let c of chickens) {
+                const dx = this.x - c.x;
+                const dy = this.y - (c.y - 16);
+                const dist = Math.hypot(dx, dy);
+                if (dist < this.radius + 26) {
+                    this.hitCooldown = 0.22;
+                    const angle = Math.atan2(dy, dx);
+                    const speed = Math.max(350, Math.hypot(this.vx, this.vy) * 0.9);
+                    this.vx = Math.cos(angle) * speed + (Math.random() - 0.5) * 150;
+                    this.vy = Math.sin(angle) * speed;
+                    this.vAngle = (Math.random() - 0.5) * 15;
+
+                    // Thunderstorm blocks enrichment!
+                    if (c.scared) {
+                        playSound('boing');
+                        addFloatingText(c.x, c.y - 55, `Too Scared! ⚡`, '#3B82F6');
+                        break;
+                    }
+
+                    const gain = state.enrichmentPerHit;
+                    c.enrichment = Math.min(100, c.enrichment + gain);
+                    c.squish = 0.8;
+                    c.facing = this.vx > 0 ? -1 : 1;
+
+                    playSound('boing');
+                    spawnParticles(c.x, c.y - 20, '#FF69B4', 8);
+                    addFloatingText(c.x, c.y - 55, `+${Math.round(gain)}% ❤️`, '#EC4899');
+                    
+                    if (c.enrichment >= 90 && Math.random() < 0.45) {
+                        c.layEgg();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    draw(ctx) {
+        if (this.buried) {
+            // Draw Sand Mound burying the toy!
+            ctx.save();
+            ctx.translate(this.x, state.groundY);
+            ctx.fillStyle = '#D97706';
+            ctx.strokeStyle = '#92400E';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 2, 32, Math.PI, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Sand speckles & hint emoji peeking out
+            ctx.globalAlpha = 0.65;
+            ctx.font = '20px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(this.emoji, 0, -6);
+            ctx.globalAlpha = 1;
+
+            ctx.font = 'bold 11px Fredoka, sans-serif';
+            ctx.fillStyle = '#FFFBEB';
+            ctx.fillText('TAP SAND!', 0, -24);
+            ctx.restore();
+            return;
+        }
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 4, 0, Math.PI * 2);
+        ctx.fillStyle = this.isDragged ? 'rgba(255, 255, 0, 0.55)' : 'rgba(255, 255, 255, 0.35)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = this.color;
+        ctx.stroke();
+
+        ctx.font = `${this.radius * 1.65}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.emoji, 0, 2);
+
+        ctx.restore();
+    }
+}
+
+class Egg {
+    constructor(x, y, vx, isGolden) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = 60 + Math.random() * 80;
+        this.radius = 13;
+        this.isGolden = isGolden;
+        this.angle = 0;
+        this.vAngle = (Math.random() - 0.5) * 6;
+        this.active = true;
+        // Egg Shield protects eggs from snakes based on upgrade level!
+        this.shielded = state.upgrades.shield > 0;
+    }
+
+    update(dt) {
+        // Windstorm pushes eggs sideways away from the bowl!
+        if (state.weather.type === 'windstorm') {
+            const awayDir = this.x >= bowl.x ? 1 : -1;
+            this.vx += awayDir * 950 * dt;
+        }
+
+        this.vy += 680 * dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.angle += this.vAngle * dt;
+
+        // Bounce off side walls (unless blown out during windstorm)
+        if (state.weather.type !== 'windstorm') {
+            if (this.x < this.radius) {
+                this.x = this.radius;
+                this.vx = Math.abs(this.vx) * 0.8;
+            } else if (this.x > width - this.radius) {
+                this.x = width - this.radius;
+                this.vx = -Math.abs(this.vx) * 0.8;
+            }
+        } else if (this.x < -40 || this.x > width + 40) {
+            this.active = false;
+            return;
+        }
+
+        // Check catch in Big Green Bowl!
+        const bowlTop = bowl.y - bowl.height * 0.4;
+        const bowlBottom = bowl.y + bowl.height * 0.4;
+        if (
+            this.vy > 0 &&
+            this.y >= bowlTop &&
+            this.y <= bowlBottom &&
+            Math.abs(this.x - bowl.x) <= bowl.width * 0.52
+        ) {
+            this.active = false;
+            catchEgg(this);
+            return;
+        }
+
+        // Ground splat
+        if (this.y > state.groundY) {
+            this.active = false;
+            spawnParticles(this.x, state.groundY - 4, '#FDE047', 6);
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        ctx.fillStyle = this.isGolden ? '#FACC15' : '#FEF9C3';
+        ctx.strokeStyle = this.isGolden ? '#B45309' : '#CA8A04';
+        ctx.lineWidth = 2.5;
+
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Shine
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.beginPath();
+        ctx.ellipse(-3, -4, 2.5, 5, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Egg Shield visual bubble
+        if (this.shielded) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 17, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+}
+
+// --- PREDATOR CLASSES (FOXES & SNAKES) ---
+class Fox {
+    constructor() {
+        this.fromLeft = Math.random() > 0.5;
+        this.x = this.fromLeft ? -35 : width + 35;
+        this.y = state.roostY - 14;
+        // Increased Fences slows foxes down!
+        const fenceSlowdown = Math.pow(0.84, state.upgrades.fences);
+        this.speed = (65 + Math.random() * 25) * fenceSlowdown;
+        this.hp = 1 + Math.floor(state.upgrades.fences / 2); // More fences also requires more taps or slows approach
+        this.active = true;
+        this.wobble = 0;
+    }
+
+    update(dt) {
+        this.wobble += dt * 12;
+        if (chickens.length === 0) {
+            this.active = false;
+            return;
+        }
+
+        // Target nearest chicken on the roost
+        let target = chickens[0];
+        let minDist = Infinity;
+        for (let c of chickens) {
+            const d = Math.abs(c.x - this.x);
+            if (d < minDist) {
+                minDist = d;
+                target = c;
+            }
+        }
+
+        const dir = target.x > this.x ? 1 : -1;
+        this.x += dir * this.speed * dt;
+
+        // Reached a chicken -> Eats chicken!
+        if (Math.abs(target.x - this.x) < 24) {
+            playSound('danger');
+            spawnParticles(target.x, target.y - 15, '#EF4444', 14);
+            addFloatingText(target.x, target.y - 45, '🦊 Fox ate a chicken!', '#DC2626');
+            const idx = chickens.indexOf(target);
+            if (idx > -1) chickens.splice(idx, 1);
+            repositionChickens();
+            this.active = false;
+            updateHUD();
+
+            // Always ensure at least 1 chicken respawns after a brief moment so player isn't soft-locked
+            if (chickens.length === 0) {
+                setTimeout(() => {
+                    if (chickens.length === 0) {
+                        chickens.push(new Chicken(0));
+                        repositionChickens();
+                        updateHUD();
+                    }
+                }, 2500);
+            }
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y + Math.sin(this.wobble) * 3);
+        ctx.font = '38px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🦊', 0, 0);
+
+        // Warning indicator
+        ctx.font = 'bold 11px Fredoka, sans-serif';
+        ctx.fillStyle = '#EF4444';
+        ctx.fillText('TAP!', 0, -26);
+        ctx.restore();
+    }
+}
+
+class Snake {
+    constructor() {
+        this.fromLeft = Math.random() > 0.5;
+        this.x = this.fromLeft ? -30 : width + 30;
+        this.y = state.groundY - 120 - Math.random() * 110;
+        this.vx = (this.fromLeft ? 1 : -1) * (95 + Math.random() * 35);
+        this.wave = Math.random() * Math.PI * 2;
+        this.active = true;
+        this.eggsEaten = 0;
+    }
+
+    update(dt) {
+        this.wave += dt * 8;
+        this.x += this.vx * dt;
+        this.y += Math.sin(this.wave) * 35 * dt;
+
+        if ((this.vx > 0 && this.x > width + 50) || (this.vx < 0 && this.x < -50)) {
+            this.active = false;
+            return;
+        }
+
+        // Try to eat falling eggs!
+        // Egg Shield gives each level a strong chance to block/repel the snake!
+        const blockChance = 1 - Math.pow(0.62, state.upgrades.shield);
+
+        for (let i = eggs.length - 1; i >= 0; i--) {
+            const e = eggs[i];
+            if (Math.hypot(e.x - this.x, e.y - this.y) < 32) {
+                if (state.upgrades.shield > 0 && Math.random() < blockChance) {
+                    // Egg Shield deflects the snake!
+                    playSound('boing');
+                    spawnParticles(e.x, e.y, '#38BDF8', 8);
+                    addFloatingText(this.x, this.y - 25, '🛡️ Shield Blocked!', '#0284C7');
+                    this.vx = -this.vx * 1.2; // Snake recoils away
+                    break;
+                } else {
+                    // Snake eats the egg!
+                    playSound('danger');
+                    spawnParticles(e.x, e.y, '#84CC16', 8);
+                    addFloatingText(this.x, this.y - 20, '🐍 Gulped Egg!', '#65A30D');
+                    eggs.splice(i, 1);
+                    this.eggsEaten++;
+                    if (this.eggsEaten >= 3) {
+                        this.active = false;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        if (this.vx > 0) ctx.scale(-1, 1);
+        ctx.font = '34px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🐍', 0, 0);
+        ctx.restore();
+    }
+}
+
+// --- PARTICLE & FLOATING TEXT HELPERS ---
+function spawnParticles(x, y, color, count) {
+    if (particles.length > 180) return;
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 260,
+            vy: (Math.random() - 0.8) * 260,
+            life: 0.4 + Math.random() * 0.3,
+            maxLife: 0.7,
+            color,
+            size: 3 + Math.random() * 4
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color) {
+    if (floatingTexts.length > 35) floatingTexts.shift();
+    floatingTexts.push({
+        x, y,
+        vy: -65,
+        text,
+        color,
+        life: 1.05
+    });
+}
+
+// --- WEATHER & DANGER DIRECTOR ---
+function triggerWeatherEvent(forcedType = null) {
+    const types = ['thunderstorm', 'windstorm', 'sandstorm', 'snowstorm'];
+    const chosen = forcedType || types[Math.floor(Math.random() * types.length)];
+
+    state.weather.type = chosen;
+    state.weather.timer = chosen === 'snowstorm' ? 6.0 : 8.5;
+    state.weather.santaX = -80;
+    weatherParticles = [];
+
+    const banner = document.getElementById('event-banner');
+    banner.classList.remove('hidden', 'bg-slate-800', 'text-yellow-300', 'bg-sky-700', 'text-white', 'bg-amber-600', 'bg-red-600');
+
+    if (chosen === 'thunderstorm') {
+        playSound('thunder');
+        state.screenShake = 14;
+        banner.textContent = '⛈️ THUNDERSTORM! Chickens are scared & cannot be enriched!';
+        banner.classList.add('bg-slate-800', 'text-yellow-300');
+    } else if (chosen === 'windstorm') {
+        banner.textContent = '💨 WINDSTORM! Strong gusts are blowing eggs away from the bowl!';
+        banner.classList.add('bg-sky-700', 'text-white');
+    } else if (chosen === 'sandstorm') {
+        banner.textContent = '🏜️ SANDSTORM! Toys buried in sand—tap sand piles to dig them out!';
+        banner.classList.add('bg-amber-600', 'text-white');
+        // Bury all toys under sand!
+        toys.forEach(t => {
+            t.buried = true;
+            t.isDragged = false;
+            t.vx = 0;
+            t.vy = 0;
+            t.y = state.groundY - t.radius;
+        });
+        if (activeDragToy) activeDragToy = null;
+    } else if (chosen === 'snowstorm') {
+        playSound('santa');
+        const santaMult = Number((1.5 + state.upgrades.goodDeeds * 0.1).toFixed(1));
+        state.money = Math.round(state.money * santaMult);
+        banner.textContent = `❄️🎅 SNOWSTORM! Santa multiplied your money by ${santaMult}x!`;
+        banner.classList.add('bg-red-600', 'text-white');
+        addFloatingText(width / 2, height * 0.42, `🎅 HO HO HO! ${santaMult}x CASH!`, '#DC2626');
+        updateHUD();
+        checkMilestones();
+    }
+}
+
+function updateWeather(dt) {
+    // Spawn ambient weather particles
+    if (state.weather.type) {
+        state.weather.timer -= dt;
+
+        if (state.weather.type === 'snowstorm') {
+            state.weather.santaX += (width + 200) / 5.5 * dt;
+            if (weatherParticles.length < 70) {
+                weatherParticles.push({
+                    x: Math.random() * width,
+                    y: -10,
+                    vx: (Math.random() - 0.5) * 40,
+                    vy: 90 + Math.random() * 80,
+                    size: 3 + Math.random() * 4
+                });
+            }
+        } else if (state.weather.type === 'windstorm') {
+            if (weatherParticles.length < 55) {
+                weatherParticles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() > 0.5 ? 1 : -1) * (450 + Math.random() * 250),
+                    vy: (Math.random() - 0.5) * 60,
+                    size: 16 + Math.random() * 20
+                });
+            }
+        } else if (state.weather.type === 'sandstorm') {
+            if (weatherParticles.length < 75) {
+                weatherParticles.push({
+                    x: -20,
+                    y: Math.random() * height,
+                    vx: 380 + Math.random() * 220,
+                    vy: 40 + Math.random() * 60,
+                    size: 3 + Math.random() * 4
+                });
+            }
+        } else if (state.weather.type === 'thunderstorm') {
+            if (weatherParticles.length < 85) {
+                weatherParticles.push({
+                    x: Math.random() * width,
+                    y: -15,
+                    vx: -60,
+                    vy: 520 + Math.random() * 180,
+                    size: 10
+                });
+            }
+            if (Math.random() < 0.015) {
+                state.screenShake = 8;
+                playSound('thunder');
+            }
+        }
+
+        if (state.weather.timer <= 0) {
+            state.weather.type = null;
+            document.getElementById('event-banner').classList.add('hidden');
+        }
+    } else if (!state.overpoweredTriggered) {
+        // Countdown to next weather event
+        state.weather.cooldown -= dt;
+        if (state.weather.cooldown <= 0) {
+            // Roof Expansion makes bad storms (Thunder, Wind, Sand) less common!
+            const badStormBlockChance = 1 - Math.pow(0.76, state.upgrades.roof);
+            const pool = ['thunderstorm', 'windstorm', 'sandstorm', 'snowstorm'];
+            let chosen = pool[Math.floor(Math.random() * pool.length)];
+
+            if (chosen !== 'snowstorm' && Math.random() < badStormBlockChance) {
+                // Roof Expansion blocked a bad storm! Either convert to Snowstorm or delay
+                if (Math.random() < 0.35) {
+                    chosen = 'snowstorm';
+                    triggerWeatherEvent(chosen);
+                } else {
+                    addFloatingText(width / 2, state.roostY - 55, '🏠 Roof Blocked a Storm!', '#475569');
+                }
+            } else {
+                triggerWeatherEvent(chosen);
+            }
+
+            state.weather.cooldown = 16 + Math.random() * 10 + state.upgrades.roof * 2.5;
+        }
+    }
+
+    // Update weather particles
+    for (let i = weatherParticles.length - 1; i >= 0; i--) {
+        const p = weatherParticles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y > height + 20 || p.x > width + 60 || p.x < -60) {
+            weatherParticles.splice(i, 1);
+        }
+    }
+
+    // Predator Spawners (Foxes & Snakes)
+    if (!state.overpoweredTriggered) {
+        state.foxTimer -= dt;
+        if (state.foxTimer <= 0) {
+            // Increased Fences reduces chance of foxes spawning!
+            const foxAvoidChance = 1 - Math.pow(0.75, state.upgrades.fences);
+            if (Math.random() >= foxAvoidChance && foxes.length < 2) {
+                foxes.push(new Fox());
+                addFloatingText(width / 2, state.roostY - 50, '⚠️ FOX APPROACHING! Tap it or hit with a toy!', '#DC2626');
+            } else if (state.upgrades.fences > 0) {
+                addFloatingText(80, state.roostY - 40, '🚧 Fence Stopped a Fox!', '#B45309');
+            }
+            state.foxTimer = 13 + Math.random() * 8 + state.upgrades.fences * 2.5;
+        }
+
+        state.snakeTimer -= dt;
+        if (state.snakeTimer <= 0) {
+            if (snakes.length < 2) {
+                snakes.push(new Snake());
+                addFloatingText(width / 2, height * 0.55, '⚠️ HUNGRY SNAKE! Tap it or hit with a toy!', '#15803D');
+            }
+            state.snakeTimer = 11 + Math.random() * 7;
+        }
+    }
+}
+
+// --- GAME LOGIC ---
+function repositionChickens() {
+    const count = chickens.length;
+    if (count === 0) return;
+    const margin = Math.min(90, width * 0.12);
+    const usableW = width - margin * 2;
+    for (let i = 0; i < count; i++) {
+        chickens[i].x = count === 1 ? width / 2 : margin + (usableW / (count - 1)) * i;
+        chickens[i].y = state.roostY;
+    }
+}
+
+function syncEntitiesWithUpgrades() {
+    const targetChickens = Math.min(22, 2 + (state.upgrades.chickens - 1) * 2);
+    while (chickens.length < targetChickens) {
+        chickens.push(new Chicken(chickens.length));
+    }
+    repositionChickens();
+
+    const targetToys = Math.min(25, 2 + (state.upgrades.toys - 1) * 2);
+    while (toys.length < targetToys) {
+        toys.push(new Toy(width * (0.2 + Math.random() * 0.6), height * 0.65));
+    }
+}
+
+function catchEgg(egg) {
+    playSound('catch');
+    const worth = state.eggValue * (egg.isGolden ? 3 : 1);
+    state.money += worth;
+
+    spawnParticles(egg.x, bowl.y - 10, egg.isGolden ? '#FACC15' : '#4ADE80', 8);
+    addFloatingText(egg.x, bowl.y - 25, `+${formatMoney(worth)}`, '#15803D');
+
+    updateHUD();
+    checkMilestones();
+}
+
+function checkMilestones() {
+    if (state.overpoweredTriggered) return;
+
+    // Advance milestone trackers for display & endgame threshold while upgrades run on a 20s timer
+    while (state.money >= state.nextMilestone) {
+        state.milestoneIndex++;
+        state.prevMilestone = state.nextMilestone;
+        state.nextMilestone = getMilestoneForIndex(state.milestoneIndex);
+    }
+
+    updateHUD();
+}
+
+function updateUpgradeTimer(dt) {
+    if (state.overpoweredTriggered || state.paused) return;
+
+    state.upgradeTimer = Math.max(0, state.upgradeTimer - dt);
+    const timerEl = document.getElementById('upgrade-timer-display');
+    if (timerEl) {
+        timerEl.textContent = `${state.upgradeTimer.toFixed(1)}s`;
+    }
+
+    if (state.upgradeTimer <= 0) {
+        state.level++;
+        state.upgradeTimer = 20.0;
+        updateHUD();
+
+        if (state.level >= 20) {
+            triggerOverpoweredChaos();
+        } else {
+            openUpgradeModal();
+        }
+    }
+}
+
+function openUpgradeModal() {
+    state.paused = true;
+    playSound('levelup');
+
+    const shuffled = [...UPGRADE_POOL].sort(() => Math.random() - 0.5);
+    const choices = shuffled.slice(0, 3);
+
+    const container = document.getElementById('upgrade-cards-container');
+    container.innerHTML = '';
+
+    choices.forEach(upg => {
+        const currentLvl = state.upgrades[upg.id];
+        const card = document.createElement('div');
+        card.className = `upgrade-card p-4 sm:p-5 flex flex-col items-center justify-between text-center ${upg.color}`;
+        card.innerHTML = `
+            <div>
+                <div class="text-4xl sm:text-5xl mb-2">${upg.icon}</div>
+                <div class="inline-block bg-amber-800 text-white text-xs font-bold px-2.5 py-0.5 rounded-full mb-1">
+                    Lvl ${currentLvl} ➔ Lvl ${currentLvl + 1}
+                </div>
+                <h3 class="text-lg sm:text-xl font-bold text-amber-950 mb-1">${upg.name}</h3>
+                <p class="text-xs sm:text-sm text-amber-900 leading-snug">${upg.desc}</p>
+            </div>
+            <div class="mt-4 w-full py-2 bg-green-600 text-white font-bold rounded-xl text-sm shadow">
+                SELECT
+            </div>
+        `;
+        card.addEventListener('click', () => selectUpgrade(upg.id));
+        container.appendChild(card);
+    });
+
+    document.getElementById('upgrade-modal').classList.remove('hidden');
+}
+
+function selectUpgrade(id) {
+    state.upgrades[id]++;
+
+    if (id === 'chickens') {
+        syncEntitiesWithUpgrades();
+    } else if (id === 'toys') {
+        state.enrichmentPerHit += 12;
+        syncEntitiesWithUpgrades();
+    } else if (id === 'eggs') {
+        state.eggsPerLay += 1;
+    } else if (id === 'worth') {
+        state.eggValue = Math.ceil(state.eggValue * 2);
+    } else if (id === 'auto') {
+        state.autoEnrichmentRate += 1;
+    }
+
+    document.getElementById('upgrade-modal').classList.add('hidden');
+    state.paused = false;
+    updateLayoutPositions();
+    updateHUD();
+}
+
+// --- ENDGAME OVERPOWERED PHYSICS COLLAPSE! ---
+function triggerOverpoweredChaos() {
+    state.overpoweredTriggered = true;
+    state.paused = false;
+    state.weather.type = null;
+    document.getElementById('event-banner').classList.add('hidden');
+    state.screenShake = 25;
+    playSound('crash');
+
+    for (let i = 0; i < 12; i++) {
+        chickens.push(new Chicken(chickens.length));
+    }
+    repositionChickens();
+    for (let i = 0; i < 18; i++) {
+        toys.push(new Toy(Math.random() * width, Math.random() * height * 0.5));
+    }
+    chickens.forEach(c => { c.enrichment = 100; c.scared = false; });
+    toys.forEach(t => t.buried = false);
+
+    const uiIds = ['hud-money', 'hud-milestone', 'hud-stats', 'sound-toggle'];
+    uiIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        el.style.width = rect.width + 'px';
+        el.style.height = rect.height + 'px';
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.margin = '0';
+
+        fallingUIElements.push({
+            el,
+            x: rect.left,
+            y: rect.top,
+            w: rect.width,
+            h: rect.height,
+            vx: (Math.random() - 0.5) * 750,
+            vy: -250 - Math.random() * 350,
+            angle: 0,
+            vAngle: (Math.random() - 0.5) * 6
+        });
+    });
+
+    setTimeout(() => {
+        state.victoryShown = true;
+        document.getElementById('final-money').textContent = formatMoney(state.money);
+        document.getElementById('final-level').textContent = state.level;
+        document.getElementById('victory-modal').classList.remove('hidden');
+        playSound('levelup');
+    }, 4200);
+}
+
+function updateFallingUI(dt) {
+    for (let item of fallingUIElements) {
+        item.vy += 980 * dt;
+        item.x += item.vx * dt;
+        item.y += item.vy * dt;
+        item.angle += item.vAngle * dt;
+
+        if (item.x < 0) {
+            item.x = 0;
+            item.vx = Math.abs(item.vx) * 0.85;
+            item.vAngle = -item.vAngle;
+        } else if (item.x + item.w > width) {
+            item.x = width - item.w;
+            item.vx = -Math.abs(item.vx) * 0.85;
+            item.vAngle = -item.vAngle;
+        }
+
+        if (item.y + item.h > height) {
+            item.y = height - item.h;
+            item.vy = -Math.abs(item.vy) * 0.82;
+            item.vx *= 0.94;
+            item.vAngle = (Math.random() - 0.5) * 5;
+            playSound('boing');
+        } else if (item.y < 0) {
+            item.y = 0;
+            item.vy = Math.abs(item.vy) * 0.85;
+        }
+
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0) rotate(${item.angle}rad)`;
+    }
+}
+
+function updateHUD() {
+    document.getElementById('money-display').textContent = formatMoney(state.money);
+    document.getElementById('milestone-target').textContent = formatMoney(state.nextMilestone);
+    document.getElementById('player-level').textContent = state.level;
+
+    const progress = Math.min(100, Math.max(0, ((state.money - state.prevMilestone) / (state.nextMilestone - state.prevMilestone)) * 100));
+    document.getElementById('milestone-bar').style.width = `${progress}%`;
+
+    const timerEl = document.getElementById('upgrade-timer-display');
+    if (timerEl) {
+        timerEl.textContent = `${(state.upgradeTimer ?? 20).toFixed(1)}s`;
+    }
+
+    document.getElementById('stat-chickens').textContent = chickens.length;
+    document.getElementById('stat-toys').textContent = toys.length;
+    document.getElementById('stat-eggs').textContent = `${state.eggsPerLay}x`;
+    document.getElementById('stat-worth').textContent = formatMoney(state.eggValue);
+    document.getElementById('stat-auto').textContent = `Lvl ${state.upgrades.auto}`;
+    document.getElementById('stat-fences').textContent = `Lvl ${state.upgrades.fences}`;
+    document.getElementById('stat-shield').textContent = `Lvl ${state.upgrades.shield}`;
+    document.getElementById('stat-roof').textContent = `Lvl ${state.upgrades.roof}`;
+    const santaMult = Number((1.5 + state.upgrades.goodDeeds * 0.1).toFixed(1));
+    document.getElementById('stat-santa').textContent = `${santaMult}x`;
+}
+
+// --- INPUT HANDLING (MOUSE + TOUCH) ---
+function getPointerPos(e) {
+    if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+    return { x: e.clientX, y: e.clientY };
+}
+
+function handlePointerDown(e) {
+    if (!state.started || state.paused) return;
+    const pos = getPointerPos(e);
+
+    // 1. Check if tapping a Fox to shoo it away!
+    for (let i = foxes.length - 1; i >= 0; i--) {
+        const f = foxes[i];
+        if (Math.hypot(pos.x - f.x, pos.y - f.y) < 48) {
+            playSound('boing');
+            spawnParticles(f.x, f.y, '#F97316', 12);
+            addFloatingText(f.x, f.y - 25, 'Shooed Fox!', '#EA580C');
+            foxes.splice(i, 1);
+            return;
+        }
+    }
+
+    // 2. Check if tapping a Snake to shoo it away!
+    for (let i = snakes.length - 1; i >= 0; i--) {
+        const s = snakes[i];
+        if (Math.hypot(pos.x - s.x, pos.y - s.y) < 46) {
+            playSound('boing');
+            spawnParticles(s.x, s.y, '#22C55E', 10);
+            addFloatingText(s.x, s.y - 20, 'Shooed Snake!', '#16A34A');
+            snakes.splice(i, 1);
+            return;
+        }
+    }
+
+    // 3. Check if tapping a Sand-Buried Toy to dig it out!
+    for (let t of toys) {
+        if (t.buried && Math.hypot(pos.x - t.x, pos.y - (state.groundY - 12)) < 50) {
+            t.buried = false;
+            t.vy = -380;
+            t.vx = (Math.random() - 0.5) * 180;
+            playSound('boing');
+            spawnParticles(t.x, state.groundY - 10, '#D97706', 10);
+            addFloatingText(t.x, state.groundY - 35, 'Dug Out!', '#B45309');
+            return;
+        }
+    }
+
+    // 4. Check if grabbing an unburied Toy
+    let closestToy = null;
+    let closestDist = 65;
+    for (let t of toys) {
+        if (t.buried) continue;
+        const d = Math.hypot(pos.x - t.x, pos.y - t.y);
+        if (d < closestDist) {
+            closestDist = d;
+            closestToy = t;
+        }
+    }
+
+    if (closestToy) {
+        activeDragToy = closestToy;
+        activeDragToy.isDragged = true;
+        activeDragToy.vx = 0;
+        activeDragToy.vy = 0;
+        pointerHistory = [{ x: pos.x, y: pos.y, t: performance.now() }];
+        document.getElementById('instruction-banner').style.opacity = '0';
+        return;
+    }
+
+    // 5. Otherwise move/drag the Green Bowl!
+    draggingBowl = true;
+    bowl.targetX = pos.x;
+}
+
+function handlePointerMove(e) {
+    if (!state.started || state.paused) return;
+    const pos = getPointerPos(e);
+
+    if (activeDragToy) {
+        activeDragToy.x = pos.x;
+        activeDragToy.y = pos.y;
+        pointerHistory.push({ x: pos.x, y: pos.y, t: performance.now() });
+        if (pointerHistory.length > 6) pointerHistory.shift();
+    } else if (draggingBowl) {
+        bowl.targetX = pos.x;
+    } else if (!e.touches) {
+        if (pos.y > height * 0.45) {
+            bowl.targetX = pos.x;
+        }
+    }
+}
+
+function handlePointerUp() {
+    if (activeDragToy) {
+        activeDragToy.isDragged = false;
+        if (pointerHistory.length >= 2) {
+            const first = pointerHistory[0];
+            const last = pointerHistory[pointerHistory.length - 1];
+            const dt = Math.max(0.016, (last.t - first.t) / 1000);
+            activeDragToy.vx = Math.max(-1800, Math.min(1800, (last.x - first.x) / dt * 1.15));
+            activeDragToy.vy = Math.max(-2000, Math.min(1500, (last.y - first.y) / dt * 1.15));
+            activeDragToy.vAngle = activeDragToy.vx * 0.015;
+        } else {
+            activeDragToy.vy = -850;
+            activeDragToy.vx = (Math.random() - 0.5) * 300;
+        }
+        activeDragToy = null;
+        pointerHistory = [];
+    }
+    draggingBowl = false;
+}
+
+canvas.addEventListener('mousedown', handlePointerDown);
+window.addEventListener('mousemove', handlePointerMove);
+window.addEventListener('mouseup', handlePointerUp);
+
+canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+window.addEventListener('touchmove', handlePointerMove, { passive: false });
+window.addEventListener('touchend', handlePointerUp);
+
+// --- RENDERING ---
+function drawEnvironment() {
+    // Weather sky tint overlay
+    if (state.weather.type === 'thunderstorm') {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.fillRect(0, 0, width, height);
+    } else if (state.weather.type === 'sandstorm') {
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.32)';
+        ctx.fillRect(0, 0, width, height);
+    } else if (state.weather.type === 'snowstorm') {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    // Roof Expansion visual canopy above roost!
+    if (state.upgrades.roof > 0) {
+        const roofH = 14 + Math.min(20, state.upgrades.roof * 3);
+        ctx.fillStyle = '#991B1B';
+        ctx.beginPath();
+        ctx.moveTo(10, state.roostY - 62);
+        ctx.lineTo(width / 2, state.roostY - 62 - roofH);
+        ctx.lineTo(width - 10, state.roostY - 62);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#450A0A';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    }
+
+    // Wooden Roost Beam
+    const roostH = 18;
+    ctx.fillStyle = '#78350F';
+    ctx.fillRect(0, state.roostY, width, roostH);
+    ctx.fillStyle = '#92400E';
+    ctx.fillRect(0, state.roostY, width, 6);
+    ctx.strokeStyle = '#451A03';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-2, state.roostY, width + 4, roostH);
+
+    // Roost Support Posts
+    ctx.fillStyle = '#5C2E0E';
+    ctx.fillRect(24, state.roostY + roostH, 18, state.groundY - state.roostY - roostH);
+    ctx.fillRect(width - 42, state.roostY + roostH, 18, state.groundY - state.roostY - roostH);
+
+    // Increased Fences visual wooden pickets on left & right sides
+    if (state.upgrades.fences > 0) {
+        const fenceCount = Math.min(6, state.upgrades.fences);
+        ctx.fillStyle = '#D97706';
+        ctx.strokeStyle = '#78350F';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < fenceCount; i++) {
+            const offset = 12 + i * 16;
+            // Left fence posts
+            ctx.fillRect(offset, state.roostY - 35, 10, 35);
+            ctx.strokeRect(offset, state.roostY - 35, 10, 35);
+            // Right fence posts
+            ctx.fillRect(width - offset - 10, state.roostY - 35, 10, 35);
+            ctx.strokeRect(width - offset - 10, state.roostY - 35, 10, 35);
+        }
+    }
+
+    // Grass / Coop Floor
+    ctx.fillStyle = state.weather.type === 'snowstorm' ? '#E2E8F0' : '#3F6212';
+    ctx.fillRect(0, state.groundY, width, height - state.groundY);
+    ctx.fillStyle = state.weather.type === 'snowstorm' ? '#FFFFFF' : '#65A30D';
+    ctx.fillRect(0, state.groundY, width, 8);
+}
+
+function drawWeatherEffects(time) {
+    if (!state.weather.type) return;
+
+    // Draw Flying Santa Sleigh during Snowstorm!
+    if (state.weather.type === 'snowstorm') {
+        const sy = Math.max(95, state.roostY - 75) + Math.sin(time * 5) * 12;
+        ctx.save();
+        ctx.translate(state.weather.santaX, sy);
+        ctx.font = '38px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('🦌🦌🛷🎅', 0, 0);
+        ctx.restore();
+    }
+
+    // Draw Weather Particles
+    for (let p of weatherParticles) {
+        if (state.weather.type === 'snowstorm') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (state.weather.type === 'sandstorm') {
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.7)';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (state.weather.type === 'windstorm') {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + p.size, p.y - 3);
+            ctx.stroke();
+        } else if (state.weather.type === 'thunderstorm') {
+            ctx.strokeStyle = 'rgba(147, 197, 253, 0.65)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - 2, p.y + p.size);
+            ctx.stroke();
+        }
+    }
+}
+
+function drawBowl() {
+    ctx.save();
+    ctx.translate(bowl.x, bowl.y);
+
+    const w = bowl.width;
+    const h = bowl.height;
+
+    ctx.fillStyle = '#14532D';
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.3, w * 0.5, h * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(0, -h * 0.3, 0, h * 0.6);
+    grad.addColorStop(0, '#22C55E');
+    grad.addColorStop(1, '#15803D');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#052E16';
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, -h * 0.3);
+    ctx.bezierCurveTo(-w * 0.48, h * 0.65, w * 0.48, h * 0.65, w * 0.5, -h * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#86EFAC';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.3, w * 0.5, h * 0.22, 0, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// --- MAIN LOOP ---
+let lastTime = 0;
+
+function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+    lastTime = timestamp;
+    const time = timestamp / 1000;
+
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.save();
+    if (state.screenShake > 0) {
+        const sx = (Math.random() - 0.5) * state.screenShake;
+        const sy = (Math.random() - 0.5) * state.screenShake;
+        ctx.translate(sx, sy);
+        state.screenShake *= 0.92;
+    }
+
+    drawEnvironment();
+
+    if (state.started && !state.paused) {
+        if (state.overpoweredTriggered) {
+            bowl.targetX = width / 2 + Math.sin(time * 7) * (width * 0.38);
+        }
+        bowl.x += (bowl.targetX - bowl.x) * Math.min(1, dt * 18);
+        bowl.x = Math.max(bowl.width * 0.5, Math.min(width - bowl.width * 0.5, bowl.x));
+
+        // Auto Enrichment toy launcher
+        if (state.upgrades.auto > 0 || state.overpoweredTriggered) {
+            state.autoLaunchTimer -= dt * (state.overpoweredTriggered ? 8 : state.upgrades.auto);
+            if (state.autoLaunchTimer <= 0 && toys.length > 0) {
+                state.autoLaunchTimer = 1.6;
+                const unburiedToys = toys.filter(t => !t.buried && !t.isDragged);
+                if (unburiedToys.length > 0) {
+                    const randomToy = unburiedToys[Math.floor(Math.random() * unburiedToys.length)];
+                    const targetChicken = chickens[Math.floor(Math.random() * chickens.length)];
+                    if (targetChicken) {
+                        randomToy.vx = (targetChicken.x - randomToy.x) * 1.4;
+                        randomToy.vy = -880 - Math.random() * 200;
+                    }
+                }
+            }
+        }
+
+        updateWeather(dt);
+        updateUpgradeTimer(dt);
+
+        chickens.forEach(c => c.update(dt));
+        toys.forEach(t => t.update(dt));
+
+        for (let i = eggs.length - 1; i >= 0; i--) {
+            eggs[i].update(dt);
+            if (!eggs[i].active) eggs.splice(i, 1);
+        }
+
+        for (let i = foxes.length - 1; i >= 0; i--) {
+            foxes[i].update(dt);
+            if (!foxes[i].active) foxes.splice(i, 1);
+        }
+
+        for (let i = snakes.length - 1; i >= 0; i--) {
+            snakes[i].update(dt);
+            if (!snakes[i].active) snakes.splice(i, 1);
+        }
+
+        if (state.overpoweredTriggered) {
+            updateFallingUI(dt);
+        }
+    }
+
+    // Draw Entities
+    chickens.forEach(c => c.draw(ctx, time));
+    foxes.forEach(f => f.draw(ctx));
+    snakes.forEach(s => s.draw(ctx));
+    eggs.forEach(e => e.draw(ctx));
+    drawBowl();
+    toys.forEach(t => t.draw(ctx));
+    drawWeatherEffects(time);
+
+    // Update & Draw Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 400 * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Update & Draw Floating Texts
+    ctx.font = 'bold 17px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+        }
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.fillStyle = ft.color;
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+// --- START & RESTART CONTROLS ---
+function resetGame() {
+    fallingUIElements.forEach(item => {
+        item.el.style.transform = '';
+        item.el.style.width = '';
+        item.el.style.height = '';
+        item.el.style.left = '';
+        item.el.style.top = '';
+        item.el.style.right = '';
+        item.el.style.bottom = '';
+        item.el.style.margin = '';
+    });
+    fallingUIElements = [];
+
+    state = {
+        started: true,
+        paused: false,
+        overpoweredTriggered: false,
+        victoryShown: false,
+        money: 0,
+        milestoneIndex: 0,
+        nextMilestone: getMilestoneForIndex(0), // $10
+        prevMilestone: 0,
+        level: 1,
+        upgradeTimer: 20.0,
+        upgrades: {
+            chickens: 1,
+            toys: 1,
+            eggs: 1,
+            worth: 1,
+            auto: 0,
+            fences: 0,
+            shield: 0,
+            roof: 0,
+            goodDeeds: 0
+        },
+        eggValue: 1,
+        eggsPerLay: 1,
+        enrichmentPerHit: 28,
+        autoEnrichmentRate: 0,
+        autoLaunchTimer: 0,
+        weather: {
+            type: null,
+            timer: 0,
+            cooldown: 14,
+            santaX: -80
+        },
+        foxTimer: 16,
+        snakeTimer: 12,
+        roostY: Math.max(165, height * 0.28),
+        groundY: height - 25,
+        screenShake: 0
+    };
+
+    chickens = [];
+    toys = [];
+    eggs = [];
+    foxes = [];
+    snakes = [];
+    particles = [];
+    floatingTexts = [];
+    weatherParticles = [];
+
+    syncEntitiesWithUpgrades();
+    updateLayoutPositions();
+    updateHUD();
+
+    document.getElementById('event-banner').classList.add('hidden');
+    document.getElementById('victory-modal').classList.add('hidden');
+    document.getElementById('upgrade-modal').classList.add('hidden');
+    document.getElementById('instruction-banner').style.opacity = '1';
+}
+
+document.getElementById('start-btn').addEventListener('click', () => {
+    initAudio();
+    document.getElementById('start-modal').classList.add('hidden');
+    resetGame();
+});
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+    resetGame();
+});
+
+window.onload = function() {
+    resetGame();
+    state.started = false; // Wait for Start button click
+    resizeCanvas();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
