@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Impostor - Social Deduction Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom Theme & Animations */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top right, #1e1b4b, #0f172a 60%, #020617);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.6);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.55);
+        }
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(0);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.35);
+            transition: all 0.2s ease;
+        }
+        .btn-danger:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(239, 68, 68, 0.5);
+        }
+        .btn-secondary {
+            background: rgba(51, 65, 85, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(71, 85, 105, 0.9);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+        /* Card Flip Animation */
+        .perspective {
+            perspective: 1000px;
+        }
+        .flip-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .flip-inner.flipped {
+            transform: rotateY(180deg);
+        }
+        .flip-front, .flip-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .flip-back {
+            transform: rotateY(180deg);
+        }
+        /* Fade transition for screens */
+        .screen {
+            display: none;
+            animation: fadeIn 0.35s ease forwards;
+        }
+        .screen.active {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom Scrollbar for Chat */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 10px;
+        }
+        .pulse-dot {
+            animation: pulseDot 1.4s infinite ease-in-out both;
+        }
+        .pulse-dot:nth-child(1) { animation-delay: -0.32s; }
+        .pulse-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes pulseDot {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+    <!-- Main App Container -->
+    <div class="w-full max-w-lg mx-auto">
+
+        <!-- Header / Brand -->
+        <header class="text-center mb-6">
+            <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold tracking-wider uppercase mb-3">
+                <i class="fa-solid fa-user-secret"></i> Social Deduction
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-white drop-shadow-md">
+                IMPOST<span class="text-rose-500">O</span>R
+            </h1>
+        </header>
+
+        <!-- ==================== SCREEN 1: MAIN MENU ==================== -->
+        <section id="screen-menu" class="screen active flex-col glass-card rounded-3xl p-6 sm:p-8 gap-6">
+            <div class="text-center">
+                <p class="text-slate-300 text-sm sm:text-base">
+                    Everyone gets the secret word except the <span class="text-rose-400 font-semibold">Impostor</span>. Say one related word to blend in and find who's lying.
+                </p>
+            </div>
+
+            <!-- Settings Controls -->
+            <div class="flex flex-col gap-4">
+                <!-- Human Players -->
+                <div class="flex items-center justify-between bg-slate-800/70 p-4 rounded-2xl border border-slate-700/60">
+                    <div>
+                        <div class="font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-users text-indigo-400 w-5"></i> Human Players
+                        </div>
+                        <div class="text-xs text-slate-400 mt-0.5">People using this device</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="adjustSetting('humans', -1)" class="w-9 h-9 rounded-xl btn-secondary flex items-center justify-center text-white font-bold">
+                            <i class="fa-solid fa-minus text-xs"></i>
+                        </button>
+                        <span id="val-humans" class="w-6 text-center font-bold text-lg text-white">4</span>
+                        <button onclick="adjustSetting('humans', 1)" class="w-9 h-9 rounded-xl btn-secondary flex items-center justify-center text-white font-bold">
+                            <i class="fa-solid fa-plus text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- AI Players -->
+                <div class="flex items-center justify-between bg-slate-800/70 p-4 rounded-2xl border border-slate-700/60">
+                    <div>
+                        <div class="font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-robot text-emerald-400 w-5"></i> AI Players
+                        </div>
+                        <div class="text-xs text-slate-400 mt-0.5">Enables AI clues & chat debate</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="adjustSetting('ais', -1)" class="w-9 h-9 rounded-xl btn-secondary flex items-center justify-center text-white font-bold">
+                            <i class="fa-solid fa-minus text-xs"></i>
+                        </button>
+                        <span id="val-ais" class="w-6 text-center font-bold text-lg text-emerald-400">0</span>
+                        <button onclick="adjustSetting('ais', 1)" class="w-9 h-9 rounded-xl btn-secondary flex items-center justify-center text-white font-bold">
+                            <i class="fa-solid fa-plus text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Impostors -->
+                <div class="flex items-center justify-between bg-slate-800/70 p-4 rounded-2xl border border-slate-700/60">
+                    <div>
+                        <div class="font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-mask text-rose-400 w-5"></i> Impostors
+                        </div>
+                        <div class="text-xs text-slate-400 mt-0.5">Number of hidden liars</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="adjustSetting('impostors', -1)" class="w-9 h-9 rounded-xl btn-secondary flex items-center justify-center text-white font-bold">
+                            <i class="fa-solid fa-minus text-xs"></i>
+                        </button>
+                        <span id="val-impostors" class="w-6 text-center font-bold text-lg text-rose-400">1</span>
+                        <button onclick="adjustSetting('impostors', 1)" class="w-9 h-9 rounded-xl btn-secondary flex items-center justify-center text-white font-bold">
+                            <i class="fa-solid fa-plus text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Pill -->
+            <div class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/60 text-xs text-slate-300 border border-slate-700/50">
+                <span>Total Players: <strong id="val-total" class="text-white">4</strong></span>
+                <span id="mode-badge" class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold">Classic Mode</span>
+            </div>
+
+            <!-- Start Button -->
+            <button onclick="startGame()" class="w-full py-4 rounded-2xl btn-primary text-white font-bold text-lg tracking-wide flex items-center justify-center gap-2">
+                <i class="fa-solid fa-play"></i> Start Game
+            </button>
+        </section>
+
+        <!-- ==================== SCREEN 2: ROLE REVEAL ==================== -->
+        <section id="screen-reveal" class="screen flex-col glass-card rounded-3xl p-6 sm:p-8 gap-6 items-center text-center">
+            <div class="w-full flex items-center justify-between text-sm text-slate-400">
+                <span id="reveal-progress" class="font-medium">Player 1 of 4</span>
+                <button onclick="returnToMenu()" class="hover:text-white transition-colors">
+                    <i class="fa-solid fa-house mr-1"></i> Menu
+                </button>
+            </div>
+
+            <div>
+                <h2 id="reveal-player-name" class="text-2xl sm:text-3xl font-bold text-white">Player 1</h2>
+                <p id="reveal-instruction" class="text-slate-400 text-sm mt-1">Pass the device to this player and tap the card to peek.</p>
+            </div>
+
+            <!-- Flip Card -->
+            <div class="w-full h-64 sm:h-72 perspective cursor-pointer" onclick="toggleRevealCard()">
+                <div id="reveal-card-inner" class="flip-inner">
+                    <!-- Front (Hidden) -->
+                    <div class="flip-front rounded-3xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-dashed border-indigo-400/50 flex flex-col items-center justify-center gap-4 p-6 shadow-xl">
+                        <div class="w-16 h-16 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-400 text-2xl">
+                            <i class="fa-solid fa-fingerprint"></i>
+                        </div>
+                        <div class="text-lg font-semibold text-white">Tap to Reveal Role</div>
+                        <div class="text-xs text-slate-400">Make sure no one else is looking!</div>
+                    </div>
+                    <!-- Back (Shown) -->
+                    <div id="reveal-card-back" class="flip-back rounded-3xl flex flex-col items-center justify-center gap-3 p-6 shadow-xl border-2">
+                        <div id="role-icon" class="w-16 h-16 rounded-full flex items-center justify-center text-3xl mb-1"></div>
+                        <div id="role-title" class="text-xs font-bold uppercase tracking-widest"></div>
+                        <div id="role-word" class="text-3xl sm:text-4xl font-bold text-white tracking-tight"></div>
+                        <p id="role-subtext" class="text-xs sm:text-sm max-w-[240px] opacity-90"></p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-next-reveal" onclick="nextRevealPlayer()" class="w-full py-4 rounded-2xl btn-primary text-white font-bold text-base flex items-center justify-center gap-2 opacity-50 pointer-events-none transition-opacity">
+                <i class="fa-solid fa-eye-slash"></i> Hide & Next Player
+            </button>
+        </section>
+
+        <!-- ==================== SCREEN 3A: CLASSIC DISCUSSION ==================== -->
+        <section id="screen-classic-discuss" class="screen flex-col glass-card rounded-3xl p-6 sm:p-8 gap-6 text-center">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-3xl">
+                <i class="fa-solid fa-comments"></i>
+            </div>
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">Time to Discuss!</h2>
+                <p class="text-slate-300 text-sm sm:text-base mt-2">
+                    Here is what everyone said. Discuss who seems suspicious and vote!
+                </p>
+            </div>
+
+            <!-- Classic Clue Board -->
+            <div id="classic-clues-board" class="grid grid-cols-2 gap-3 text-left"></div>
+
+            <div class="flex flex-col gap-3">
+                <button onclick="showEndScreen()" class="w-full py-4 rounded-2xl btn-primary text-white font-bold text-base flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-flag-checkered"></i> We're Done Voting
+                </button>
+                <button onclick="returnToMenu()" class="w-full py-3 rounded-2xl btn-secondary text-slate-300 font-semibold text-sm">
+                    Back to Menu
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 3B: CLUE INPUT (CLASSIC & AI) ==================== -->
+        <section id="screen-ai-clues" class="screen flex-col glass-card rounded-3xl p-6 sm:p-8 gap-5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-pen-nib text-indigo-400"></i> Enter Clues
+                </h2>
+                <button onclick="returnToMenu()" class="text-sm text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-house"></i>
+                </button>
+            </div>
+            <p id="clue-screen-desc" class="text-slate-300 text-sm">
+                Enter the <strong>one word</strong> each player chooses to say. No duplicates allowed!
+            </p>
+
+            <!-- Dynamic Human Clue Inputs -->
+            <div id="clue-inputs-container" class="flex flex-col gap-3"></div>
+
+            <!-- AI Status Area -->
+            <div id="ai-clue-loading" class="hidden items-center justify-center gap-3 py-4 text-emerald-400 text-sm font-medium bg-emerald-500/10 rounded-2xl border border-emerald-500/20">
+                <div class="flex gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+                </div>
+                AI players are thinking of clues...
+            </div>
+
+            <button id="btn-submit-clues" onclick="submitCluesAndStartChat()" class="w-full py-4 rounded-2xl btn-primary text-white font-bold text-base flex items-center justify-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i> Submit Clues & Discuss
+            </button>
+        </section>
+
+        <!-- ==================== SCREEN 3C: AI DISCUSSION CHAT ==================== -->
+        <section id="screen-ai-chat" class="screen flex-col glass-card rounded-3xl p-4 sm:p-6 gap-4 h-[82vh] max-h-[720px]">
+            <!-- Header -->
+            <div class="flex items-center justify-between border-b border-slate-700/60 pb-3">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-comments text-emerald-400"></i> Group Debate
+                    </h2>
+                    <p class="text-xs text-slate-400">Discuss clues & accuse the impostor</p>
+                </div>
+                <button onclick="showEndScreen()" class="px-3.5 py-2 rounded-xl btn-danger text-white text-xs font-bold flex items-center gap-1.5">
+                    <i class="fa-solid fa-flag-checkered"></i> End & Reveal
+                </button>
+            </div>
+
+            <!-- Clue Summary Bar -->
+            <div id="chat-clues-bar" class="flex gap-2 overflow-x-auto pb-1 custom-scroll shrink-0"></div>
+
+            <!-- Chat Messages -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-3 pr-1"></div>
+
+            <!-- AI Typing Indicator -->
+            <div id="chat-typing" class="hidden items-center gap-2 text-xs text-slate-400 px-2">
+                <span class="flex gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot"></span>
+                </span>
+                <span>AI players are debating...</span>
+            </div>
+
+            <!-- Input Area -->
+            <form onsubmit="handleChatSubmit(event)" class="flex flex-col gap-2 pt-2 border-t border-slate-700/60 shrink-0">
+                <div class="flex items-center gap-2">
+                    <select id="chat-sender-select" class="bg-slate-800 border border-slate-600 text-white text-xs rounded-xl px-2.5 py-2.5 focus:outline-none focus:border-indigo-500">
+                    </select>
+                    <input id="chat-input" type="text" placeholder="Type a message or accusation..." autocomplete="off"
+                        class="flex-1 bg-slate-800/90 border border-slate-600 text-white text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-indigo-500 placeholder-slate-400">
+                    <button type="submit" id="btn-send-chat" class="px-4 py-2.5 rounded-xl btn-primary text-white font-semibold text-sm">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ==================== SCREEN 4: END SCREEN ==================== -->
+        <section id="screen-end" class="screen flex-col glass-card rounded-3xl p-6 sm:p-8 gap-6 text-center">
+            <div>
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-3xl mb-3">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">Game Over</h2>
+                <p class="text-slate-400 text-sm mt-1">Ready to see the truth?</p>
+            </div>
+
+            <!-- Reveal Boxes -->
+            <div class="flex flex-col gap-3">
+                <!-- Impostor Reveal -->
+                <div class="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-4">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">The Impostor(s)</div>
+                    <div id="end-impostor-value" class="text-xl font-bold text-rose-400 hidden"></div>
+                    <button id="btn-reveal-impostor" onclick="revealEndImpostor()" class="w-full py-3 rounded-xl btn-danger text-white font-bold text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-mask"></i> Show Who the Impostor Is
+                    </button>
+                </div>
+
+                <!-- Word Reveal -->
+                <div class="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-4">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">The Secret Word</div>
+                    <div id="end-word-value" class="text-2xl font-bold text-emerald-400 hidden"></div>
+                    <button id="btn-reveal-word" onclick="revealEndWord()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 transition-colors text-white font-bold text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-key"></i> Show the Word
+                    </button>
+                </div>
+            </div>
+
+            <!-- Play Again -->
+            <button id="btn-back-to-chat" onclick="backToChatAfterEnd()" class="w-full py-3.5 rounded-2xl btn-secondary text-emerald-300 font-bold text-base flex items-center justify-center gap-2 hidden">
+                <i class="fa-solid fa-comments"></i> Continue Chatting with AI
+            </button>
+            <button onclick="returnToMenu()" class="w-full py-4 rounded-2xl btn-primary text-white font-bold text-lg flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i> Play New Game
+            </button>
+        </section>
+
+    </div>
+
+    <script>
+        // ============================================================
+        // WORD BANK & CONFIGURATION
+        // ============================================================
+        const WORD_BANK = [
+            "Burrito", "Piano", "Volcano", "Submarine", "Pancake", "Astronaut",
+            "Tornado", "Espresso", "Pyramid", "Flamingo", "Avalanche", "Compass",
+            "Microwave", "Hammock", "Chameleon", "Cactus", "Popcorn", "Telescope",
+            "Skateboard", "Waterfall", "Backpack", "Glacier", "Bicycle", "Candle",
+            "Dolphin", "Fireworks", "Guitar", "Helicopter", "Iceberg", "Jellyfish",
+            "Kangaroo", "Lighthouse", "Mushroom", "Notebook", "Octopus", "Parachute",
+            "Rainbow", "Sandwich", "Trampoline", "Umbrella", "Vampire", "Windmill",
+            "Taco", "Rollercoaster", "Campfire", "Sushi", "Snowman", "Dragon"
+        ];
+
+        const AI_NAMES = ["Nova (AI)", "Orion (AI)", "Vega (AI)", "Lyra (AI)", "Atlas (AI)", "Echo (AI)"];
+
+        // Gemini API configuration (empty apiKey is auto-provided in runtime)
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        // ============================================================
+        // GAME STATE
+        // ============================================================
+        const state = {
+            humans: 4,
+            ais: 0,
+            impostors: 1,
+            players: [],        // { id, name, isAI, isImpostor, clue }
+            secretWord: "",
+            revealIndex: 0,
+            isCardFlipped: false,
+            hasPeekedCurrent: false,
+            chatHistory: [],    // { sender, text, isAI }
+            gameOverChat: false // true once the user returns to chat from the end screen
+        };
+
+        // ============================================================
+        // UI HELPERS
+        // ============================================================
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(screenId);
+            if (target) target.classList.add('active');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800 border-indigo-400/60 text-white',
+                error: 'bg-rose-950/90 border-rose-500 text-rose-100',
+                success: 'bg-emerald-950/90 border-emerald-500 text-emerald-100'
+            };
+            toast.className = `px-4 py-3 rounded-2xl border shadow-lg text-sm font-medium text-center transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        // ============================================================
+        // MAIN MENU LOGIC
+        // ============================================================
+        function updateMenuUI() {
+            const total = state.humans + state.ais;
+            // Ensure impostors is strictly less than total players
+            if (state.impostors >= total) {
+                state.impostors = Math.max(1, total - 1);
+            }
+            document.getElementById('val-humans').textContent = state.humans;
+            document.getElementById('val-ais').textContent = state.ais;
+            document.getElementById('val-impostors').textContent = state.impostors;
+            document.getElementById('val-total').textContent = total;
+
+            const badge = document.getElementById('mode-badge');
+            if (state.ais > 0) {
+                badge.textContent = "AI Mode Active";
+                badge.className = "px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold";
+            } else {
+                badge.textContent = "Classic Mode";
+                badge.className = "px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold";
+            }
+        }
+
+        function adjustSetting(key, delta) {
+            if (key === 'humans') {
+                const next = state.humans + delta;
+                if (next >= 1 && next <= 10) state.humans = next;
+            } else if (key === 'ais') {
+                const next = state.ais + delta;
+                if (next >= 0 && next <= 6) state.ais = next;
+            } else if (key === 'impostors') {
+                const total = state.humans + state.ais;
+                const next = state.impostors + delta;
+                if (next >= 1 && next < total) state.impostors = next;
+                else if (next >= total) showToast("Impostors must be fewer than total players.", "error");
+            }
+            // Enforce minimum 3 total players
+            if (state.humans + state.ais < 3) {
+                if (key === 'humans') state.humans = Math.max(1, 3 - state.ais);
+                if (key === 'ais') state.ais = Math.max(0, 3 - state.humans);
+                showToast("Need at least 3 total players.", "info");
+            }
+            updateMenuUI();
+        }
+
+        function returnToMenu() {
+            updateMenuUI();
+            showScreen('screen-menu');
+        }
+
+        // ============================================================
+        // START GAME & ROLE ASSIGNMENT
+        // ============================================================
+        function startGame() {
+            const total = state.humans + state.ais;
+            if (total < 3) {
+                showToast("Please select at least 3 total players.", "error");
+                return;
+            }
+
+            // Pick random secret word
+            state.secretWord = WORD_BANK[Math.floor(Math.random() * WORD_BANK.length)];
+
+            // Build player list
+            state.players = [];
+            for (let i = 1; i <= state.humans; i++) {
+                state.players.push({
+                    id: `h${i}`,
+                    name: `Player ${i}`,
+                    isAI: false,
+                    isImpostor: false,
+                    clue: ""
+                });
+            }
+            for (let i = 0; i < state.ais; i++) {
+                state.players.push({
+                    id: `ai${i}`,
+                    name: AI_NAMES[i % AI_NAMES.length],
+                    isAI: true,
+                    isImpostor: false,
+                    clue: ""
+                });
+            }
+
+            // Assign impostors randomly
+            let indices = state.players.map((_, idx) => idx);
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            for (let i = 0; i < state.impostors; i++) {
+                state.players[indices[i]].isImpostor = true;
+            }
+
+            state.revealIndex = 0;
+            state.chatHistory = [];
+            state.gameOverChat = false;
+            setupRevealForCurrentHuman();
+            showScreen('screen-reveal');
+        }
+
+        // ============================================================
+        // ROLE REVEAL LOGIC (HUMANS ONLY)
+        // ============================================================
+        function setupRevealForCurrentHuman() {
+            const humans = state.players.filter(p => !p.isAI);
+            const player = humans[state.revealIndex];
+
+            document.getElementById('reveal-progress').textContent = `Player ${state.revealIndex + 1} of ${humans.length}`;
+            document.getElementById('reveal-player-name').textContent = player.name;
+            document.getElementById('reveal-instruction').textContent = "Pass the device to this player and tap the card to peek.";
+
+            // Reset card state
+            state.isCardFlipped = false;
+            state.hasPeekedCurrent = false;
+            document.getElementById('reveal-card-inner').classList.remove('flipped');
+
+            const nextBtn = document.getElementById('btn-next-reveal');
+            nextBtn.classList.add('opacity-50', 'pointer-events-none');
+            if (state.revealIndex === humans.length - 1) {
+                nextBtn.innerHTML = `<i class="fa-solid fa-check"></i> Hide & Continue`;
+            } else {
+                nextBtn.innerHTML = `<i class="fa-solid fa-eye-slash"></i> Hide & Next Player`;
+            }
+
+            // Populate back face
+            const back = document.getElementById('reveal-card-back');
+            const icon = document.getElementById('role-icon');
+            const title = document.getElementById('role-title');
+            const word = document.getElementById('role-word');
+            const subtext = document.getElementById('role-subtext');
+
+            if (player.isImpostor) {
+                back.className = "flip-back rounded-3xl flex flex-col items-center justify-center gap-3 p-6 shadow-xl border-2 bg-gradient-to-br from-rose-950 to-slate-900 border-rose-500/70";
+                icon.className = "w-16 h-16 rounded-full flex items-center justify-center text-3xl mb-1 bg-rose-500/20 text-rose-400";
+                icon.innerHTML = `<i class="fa-solid fa-mask"></i>`;
+                title.className = "text-xs font-bold uppercase tracking-widest text-rose-400";
+                title.textContent = "You are the";
+                word.textContent = "IMPOSTOR";
+                word.className = "text-3xl sm:text-4xl font-bold text-rose-400 tracking-tight";
+                subtext.textContent = "You don't know the secret word. Listen to others and blend in!";
+            } else {
+                back.className = "flip-back rounded-3xl flex flex-col items-center justify-center gap-3 p-6 shadow-xl border-2 bg-gradient-to-br from-emerald-950 to-slate-900 border-emerald-500/70";
+                icon.className = "w-16 h-16 rounded-full flex items-center justify-center text-3xl mb-1 bg-emerald-500/20 text-emerald-400";
+                icon.innerHTML = `<i class="fa-solid fa-key"></i>`;
+                title.className = "text-xs font-bold uppercase tracking-widest text-emerald-400";
+                title.textContent = "The Secret Word is";
+                word.textContent = state.secretWord;
+                word.className = "text-3xl sm:text-4xl font-bold text-white tracking-tight";
+                subtext.textContent = "Say one related word without giving it away to the impostor.";
+            }
+        }
+
+        function toggleRevealCard() {
+            state.isCardFlipped = !state.isCardFlipped;
+            const inner = document.getElementById('reveal-card-inner');
+            if (state.isCardFlipped) {
+                inner.classList.add('flipped');
+                state.hasPeekedCurrent = true;
+                document.getElementById('btn-next-reveal').classList.remove('opacity-50', 'pointer-events-none');
+            } else {
+                inner.classList.remove('flipped');
+            }
+        }
+
+        function nextRevealPlayer() {
+            if (!state.hasPeekedCurrent) return;
+            const humans = state.players.filter(p => !p.isAI);
+            if (state.revealIndex < humans.length - 1) {
+                state.revealIndex++;
+                setupRevealForCurrentHuman();
+            } else {
+                // Everyone has seen their role -> go to Clue Entry for both Classic and AI modes
+                setupAIClueScreen();
+                showScreen('screen-ai-clues');
+            }
+        }
+
+        // ============================================================
+        // CLUE INPUT & AI GENERATION (CLASSIC & AI)
+        // ============================================================
+        function setupAIClueScreen() {
+            const container = document.getElementById('clue-inputs-container');
+            container.innerHTML = "";
+            const humans = state.players.filter(p => !p.isAI);
+
+            const desc = document.getElementById('clue-screen-desc');
+            desc.innerHTML = state.ais > 0
+                ? `Enter the <strong>one word</strong> each human player chooses to say. No duplicates allowed! Then the AI players will generate their clues.`
+                : `Enter the <strong>one word</strong> each player says related to the secret word. No duplicates allowed!`;
+
+            humans.forEach(p => {
+                const row = document.createElement('div');
+                row.className = "flex flex-col gap-1.5 bg-slate-800/60 p-3.5 rounded-2xl border border-slate-700/60";
+                row.innerHTML = `
+                    <label class="text-xs font-semibold text-indigo-300">${p.name}'s Clue (1 word)</label>
+                    <input type="text" id="clue-input-${p.id}" placeholder="e.g., Chicken" autocomplete="off"
+                        class="w-full bg-slate-900/80 border border-slate-600 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500">
+                `;
+                container.appendChild(row);
+            });
+
+            document.getElementById('ai-clue-loading').classList.add('hidden');
+            document.getElementById('ai-clue-loading').classList.remove('flex');
+            document.getElementById('btn-submit-clues').disabled = false;
+        }
+
+        function setupClassicDiscussScreen() {
+            const board = document.getElementById('classic-clues-board');
+            board.innerHTML = "";
+            state.players.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-800/80 border border-slate-700/70 rounded-2xl p-3.5 flex flex-col gap-1";
+                card.innerHTML = `
+                    <span class="text-xs font-semibold text-indigo-300">${escapeHTML(p.name)}</span>
+                    <span class="text-lg font-bold text-white break-words">${escapeHTML(p.clue)}</span>
+                `;
+                board.appendChild(card);
+            });
+        }
+
+        async function callGeminiWithRetry(payload, maxRetries = 3) {
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return await res.json();
+                } catch (err) {
+                    if (attempt === maxRetries - 1) throw err;
+                    const delay = Math.pow(2, attempt) * 1000;
+                    await new Promise(r => setTimeout(r, delay));
+                }
+            }
+        }
+
+        async function submitCluesAndStartChat() {
+            const humans = state.players.filter(p => !p.isAI);
+            const usedClues = new Set();
+
+            // Validate non-empty and no duplicate human clues
+            for (const p of humans) {
+                const input = document.getElementById(`clue-input-${p.id}`);
+                const val = input.value.trim();
+                if (!val) {
+                    showToast(`Please enter a clue for ${p.name}.`, "error");
+                    input.focus();
+                    return;
+                }
+                const normalized = val.toLowerCase();
+                if (usedClues.has(normalized)) {
+                    showToast(`"${val}" was already used! Every player must say a different word.`, "error");
+                    input.focus();
+                    return;
+                }
+                usedClues.add(normalized);
+                p.clue = val;
+            }
+
+            // If Classic Mode (no AI), show the clue board immediately
+            if (state.ais === 0) {
+                setupClassicDiscussScreen();
+                showScreen('screen-classic-discuss');
+                return;
+            }
+
+            // Show loading state for AI generation
+            const btn = document.getElementById('btn-submit-clues');
+            const loader = document.getElementById('ai-clue-loading');
+            btn.disabled = true;
+            loader.classList.remove('hidden');
+            loader.classList.add('flex');
+
+            // Generate AI clues via Gemini structured JSON
+            const ais = state.players.filter(p => p.isAI);
+            const humanCluesSummary = humans.map(h => `${h.name}: "${h.clue}"`).join(", ");
+            const forbiddenList = Array.from(usedClues).join(", ");
+            const aiRoleInstructions = ais.map(a =>
+                a.isImpostor
+                    ? `${a.name} is the IMPOSTOR (does NOT know the secret word. Must infer the category from human clues [${humanCluesSummary}] and give a believable, concrete 1-word noun or action that blends in—NEVER use vague adjectives like "common", "thing", "classic", "distinctive", "unique", or "special").`
+                    : `${a.name} is INNOCENT (knows the secret word is "${state.secretWord}". Must give a concrete, clearly related ONE-word clue (noun, verb, or specific trait) that is NOT "${state.secretWord}" and NEVER use vague adjectives like "distinctive", "unique", "common", "special", or "interesting").`
+            ).join("\n");
+
+            const payload = {
+                contents: [{
+                    parts: [{
+                        text: `We are playing the Impostor word game.
+Human players gave these clues: ${humanCluesSummary}
+FORBIDDEN WORDS (already used, do NOT repeat any of these or the secret word): ${forbiddenList}, ${state.secretWord}
+
+Generate a concrete, specific ONE-word clue for each AI player below. Every AI player must have a different clue from each other and from the forbidden words. NEVER use generic filler adjectives like "Common", "Classic", "Thing", "Related", "Distinctive", "Unique", "Special", "Interesting", "Everyday", or "Typical".
+
+${aiRoleInstructions}
+Return a JSON array of objects with "name" and "clue" (1 word only).`
+                    }]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                name: { type: "STRING" },
+                                clue: { type: "STRING" }
+                            },
+                            required: ["name", "clue"]
+                        }
+                    }
+                }
+            };
+
+            const CLUE_BACKUPS = {
+                "Burrito": ["Tortilla", "Salsa", "Beans", "Cheese", "Wrap", "Guacamole"],
+                "Piano": ["Keys", "Pedal", "Chords", "Melody", "Grand", "Bench"],
+                "Volcano": ["Lava", "Ash", "Magma", "Crater", "Erupt", "Smoke"],
+                "Submarine": ["Periscope", "Torpedo", "Dive", "Hull", "Sonar", "Depth"],
+                "Pancake": ["Syrup", "Butter", "Stack", "Griddle", "Batter", "Fluffy"],
+                "Astronaut": ["Helmet", "Orbit", "Rocket", "Gravity", "Moon", "Launch"],
+                "Tornado": ["Funnel", "Storm", "Twister", "Shelter", "Siren", "Swirl"],
+                "Espresso": ["Shot", "Crema", "Roast", "Foam", "Bean", "Mug"],
+                "Pyramid": ["Pharaoh", "Tomb", "Desert", "Sphinx", "Stone", "Egypt"],
+                "Flamingo": ["Pink", "Feathers", "Stilt", "Wading", "Beak", "Lagoon"],
+                "Avalanche": ["Snow", "Slide", "Slope", "Bury", "Mountain", "Rescue"],
+                "Compass": ["North", "Needle", "Map", "Bearing", "Magnet", "South"],
+                "Microwave": ["Beep", "Heat", "Plate", "Timer", "Spin", "Zap"],
+                "Hammock": ["Swing", "Trees", "Nap", "Rope", "Shade", "Sway"],
+                "Chameleon": ["Camouflage", "Tongue", "Lizard", "Branch", "Color", "Scales"],
+                "Cactus": ["Spines", "Desert", "Prickly", "Succulent", "Dry", "Pot"],
+                "Popcorn": ["Kernel", "Butter", "Movie", "Salt", "Bucket", "Crunch"],
+                "Telescope": ["Lens", "Stars", "Tripod", "Galaxy", "Zoom", "Night"],
+                "Skateboard": ["Wheels", "Deck", "Ollie", "Ramp", "Grip", "Trucks"],
+                "Waterfall": ["Mist", "Cliff", "Plunge", "River", "Roar", "Cascade"],
+                "Backpack": ["Straps", "Zipper", "Hike", "Books", "Pocket", "Carry"],
+                "Glacier": ["Ice", "Melt", "Arctic", "Frozen", "Drift", "Crevasse"],
+                "Bicycle": ["Pedal", "Chain", "Handlebar", "Spoke", "Brake", "Tire"],
+                "Candle": ["Wax", "Wick", "Flame", "Glow", "Melt", "Scent"],
+                "Dolphin": ["Pod", "Jump", "Fin", "Sonar", "Splash", "Ocean"],
+                "Fireworks": ["Spark", "Boom", "Sky", "Fuse", "July", "Burst"],
+                "Guitar": ["Strings", "Strum", "Pick", "Fret", "Amp", "Neck"],
+                "Helicopter": ["Rotor", "Hover", "Helipad", "Blades", "Cockpit", "Chop"],
+                "Iceberg": ["Tip", "Titanic", "Float", "Frozen", "Arctic", "Deep"],
+                "Jellyfish": ["Tentacle", "Sting", "Glow", "Float", "Ocean", "Squish"],
+                "Kangaroo": ["Pouch", "Hop", "Outback", "Joey", "Tail", "Box"],
+                "Lighthouse": ["Beam", "Coast", "Tower", "Foghorn", "Sailor", "Rocky"],
+                "Mushroom": ["Cap", "Spore", "Forest", "Gills", "Toadstool", "Stem"],
+                "Notebook": ["Spiral", "Lined", "Margin", "Doodle", "Cover", "Page"],
+                "Octopus": ["Eight", "Ink", "Sucker", "Reef", "Tentacle", "Smart"],
+                "Parachute": ["Cord", "Canopy", "Skydive", "Glide", "Land", "Harness"],
+                "Rainbow": ["Arch", "Prism", "Rain", "Colors", "Arc", "Sun"],
+                "Sandwich": ["Bread", "Mayo", "Crust", "Slice", "Deli", "Layer"],
+                "Trampoline": ["Bounce", "Springs", "Flip", "Mat", "Jump", "Net"],
+                "Umbrella": ["Rain", "Canopy", "Handle", "Dry", "Shelter", "Fold"],
+                "Vampire": ["Fangs", "Coffin", "Garlic", "Bat", "Cape", "Stake"],
+                "Windmill": ["Blades", "Breeze", "Grain", "Turbine", "Spin", "Farm"],
+                "Taco": ["Shell", "Cilantro", "Lime", "Crunch", "Salsa", "Tuesday"],
+                "Rollercoaster": ["Loop", "Drop", "Track", "Scream", "Cart", "Hill"],
+                "Campfire": ["Marshmallow", "Embers", "Log", "Smoke", "Tent", "Crackling"],
+                "Sushi": ["Rice", "Wasabi", "Nori", "Roll", "Soy", "Raw"],
+                "Snowman": ["Carrot", "Scarf", "Coal", "Frosty", "Roll", "Mittens"],
+                "Dragon": ["Scales", "Fire", "Wings", "Hoard", "Cave", "Roar"]
+            };
+            const bannedVague = new Set(["common", "classic", "thing", "related", "distinctive", "unique", "special", "interesting", "everyday", "typical"]);
+            const wordBackups = CLUE_BACKUPS[state.secretWord] || ["Texture", "Shape", "Style", "Moment", "Detail", "Flavor"];
+
+            try {
+                const data = await callGeminiWithRetry(payload);
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+                ais.forEach(ai => {
+                    const match = parsed.find(item => item.name === ai.name);
+                    let chosen = match && match.clue ? match.clue.trim() : "";
+                    if (!chosen || usedClues.has(chosen.toLowerCase()) || bannedVague.has(chosen.toLowerCase())) {
+                        chosen = wordBackups.find(w => !usedClues.has(w.toLowerCase())) || `Clue${ai.id}`;
+                    }
+                    usedClues.add(chosen.toLowerCase());
+                    ai.clue = chosen;
+                });
+            } catch (err) {
+                console.error("Failed to generate AI clues:", err);
+                showToast("AI had trouble connecting; using backup clues.", "info");
+                ais.forEach((ai, idx) => {
+                    const backup = wordBackups.find(w => !usedClues.has(w.toLowerCase())) || `Clue${idx + 1}`;
+                    usedClues.add(backup.toLowerCase());
+                    ai.clue = backup;
+                });
+            }
+
+            setupAIChatScreen();
+            showScreen('screen-ai-chat');
+            triggerAIDebate(null); // Initial opening debate by AIs
+        }
+
+        // ============================================================
+        // AI MODE: CHAT & DEBATE
+        // ============================================================
+        function setupAIChatScreen() {
+            // Render Clue Summary Pills
+            const cluesBar = document.getElementById('chat-clues-bar');
+            cluesBar.innerHTML = "";
+            state.players.forEach(p => {
+                const pill = document.createElement('div');
+                pill.className = `shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 ${
+                    p.isAI ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200'
+                }`;
+                pill.innerHTML = `<span class="opacity-75">${p.name.replace(' (AI)', '')}:</span> <strong class="text-white">${escapeHTML(p.clue)}</strong>`;
+                cluesBar.appendChild(pill);
+            });
+
+            // Populate sender dropdown with human players
+            const select = document.getElementById('chat-sender-select');
+            select.innerHTML = "";
+            state.players.filter(p => !p.isAI).forEach(h => {
+                const opt = document.createElement('option');
+                opt.value = h.name;
+                opt.textContent = h.name;
+                select.appendChild(opt);
+            });
+
+            document.getElementById('chat-messages').innerHTML = "";
+        }
+
+        function appendChatMessage(sender, text, isAI) {
+            state.chatHistory.push({ sender, text, isAI });
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex flex-col ${isAI ? 'items-start' : 'items-end'}`;
+
+            const bubble = document.createElement('div');
+            bubble.className = `max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                isAI
+                    ? 'bg-slate-800/90 border border-slate-700 text-slate-100 rounded-tl-sm'
+                    : 'bg-indigo-600 text-white rounded-tr-sm'
+            }`;
+            bubble.innerHTML = `<div class="text-[11px] font-bold mb-0.5 ${isAI ? 'text-emerald-400' : 'text-indigo-200'}">${escapeHTML(sender)}</div><div>${escapeHTML(text)}</div>`;
+            wrapper.appendChild(bubble);
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const sender = document.getElementById('chat-sender-select').value;
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = "";
+            appendChatMessage(sender, text, false);
+            await triggerAIDebate(`${sender} just said: "${text}"`);
+        }
+
+        async function triggerAIDebate(latestUserMessage) {
+            const typing = document.getElementById('chat-typing');
+            const sendBtn = document.getElementById('btn-send-chat');
+            const impostorNames = state.players.filter(p => p.isImpostor).map(p => p.name).join(" & ");
+            const promptText = state.gameOverChat
+                ? `The Impostor game is now OVER! Everyone knows the secret word was "${state.secretWord}" and the impostor(s) were: ${impostorNames}.
+All players and their one-word clues: ${allClues}
+
+AI Players to respond (they can now speak freely about the secret word and react to who the impostor was!):
+${ais.map(a => `- ${a.name} (was ${a.isImpostor ? 'the IMPOSTOR' : 'INNOCENT'})`).join("\n")}
+
+Recent chat history:
+${chatLog || "(No messages yet.)"}
+${latestUserMessage ? `\nRespond to this message: ${latestUserMessage}` : ""}
+
+Keep each message short, natural, playful, and conversational (1-2 sentences).
+Return a JSON array of objects with "name" and "message".`
+                : `You are roleplaying the AI players in the Impostor social deduction game.
+All players and their one-word clues: ${allClues}
+
+AI Players to respond:
+${aiPersonas}
+
+Recent chat history:
+${chatLog || "(No messages yet. Start the discussion!)"}
+${latestUserMessage ? `\nRespond to this message: ${latestUserMessage}` : ""}
+
+CRITICAL RULE: NO AI player may EVER say the exact secret word "${state.secretWord}"!
+Keep each message short, natural, conversational (1-2 sentences), and in-character.
+Return a JSON array of objects with "name" and "message".`;
+
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                name: { type: "STRING" },
+                                message: { type: "STRING" }
+                            },
+                            required: ["name", "message"]
+                        }
+                    }
+                }
+            };
+
+            try {
+                const data = await callGeminiWithRetry(payload);
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+                if (Array.isArray(parsed)) {
+                    parsed.forEach(item => {
+                        if (item.name && item.message) {
+                            appendChatMessage(item.name, item.message, true);
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error("Chat error:", err);
+                showToast("AI players couldn't respond right now.", "error");
+            } finally {
+                typing.classList.add('hidden');
+                typing.classList.remove('flex');
+                sendBtn.disabled = false;
+            }
+        }
+
+        // ============================================================
+        // END SCREEN LOGIC
+        // ============================================================
+        function showEndScreen() {
+            document.getElementById('end-impostor-value').classList.add('hidden');
+            document.getElementById('btn-reveal-impostor').classList.remove('hidden');
+            document.getElementById('end-word-value').classList.add('hidden');
+            document.getElementById('btn-reveal-word').classList.remove('hidden');
+            const backBtn = document.getElementById('btn-back-to-chat');
+            if (state.ais > 0) {
+                backBtn.classList.remove('hidden');
+            } else {
+                backBtn.classList.add('hidden');
+            }
+            showScreen('screen-end');
+        }
+
+        function backToChatAfterEnd() {
+            state.gameOverChat = true;
+            showScreen('screen-ai-chat');
+        }
+
+        function revealEndImpostor() {
+            const impostors = state.players.filter(p => p.isImpostor).map(p => p.name);
+            const valEl = document.getElementById('end-impostor-value');
+            valEl.textContent = impostors.join(" & ");
+            valEl.classList.remove('hidden');
+            document.getElementById('btn-reveal-impostor').classList.add('hidden');
+        }
+
+        function revealEndWord() {
+            const valEl = document.getElementById('end-word-value');
+            valEl.textContent = state.secretWord;
+            valEl.classList.remove('hidden');
+            document.getElementById('btn-reveal-word').classList.add('hidden');
+        }
+
+        // Initialize UI on load
+        window.onload = function() {
+            updateMenuUI();
+        };
+    </script>
+</body>
+</html>
